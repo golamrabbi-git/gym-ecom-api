@@ -214,6 +214,36 @@ const SORTS = {
 };
 
 /**
+ * What the storefront's filters can offer for a set of active products (same `q`, `categories`
+ * and `brand` meaning as listPublic): each flavour of an active variant with how many products
+ * have it (spelling from the first seen, matched case-insensitively), and the active price range.
+ */
+export const publicFilterOptions = async ({ q, categories, brand }) => {
+  const match = { status: 'active' };
+  if (q) match.title = new RegExp(escapeRegex(q), 'i');
+  if (categories) match.category = { $in: categories.map((id) => new ObjectId(id)) };
+  if (brand) match.brand = new ObjectId(brand);
+
+  const [result] = await Product.aggregate([
+    { $match: match },
+    { $unwind: '$variants' },
+    { $match: { 'variants.isActive': true } },
+    {
+      $facet: {
+        flavours: [
+          { $group: { _id: { $toLower: '$variants.flavour' }, name: { $first: '$variants.flavour' }, products: { $addToSet: '$_id' } } },
+          { $project: { _id: 0, name: 1, count: { $size: '$products' } } },
+          { $sort: { count: -1, name: 1 } },
+        ],
+        price: [{ $group: { _id: null, min: { $min: '$variants.price' }, max: { $max: '$variants.price' } } }],
+      },
+    },
+  ]);
+  const price = result.price[0];
+  return { flavours: result.flavours, price: price ? { min: price.min, max: price.max } : null };
+};
+
+/**
  * Active products as cards. `categories` is a list of category ids (a category and all its
  * subcategories); `brand` is an id. Variant filters (flavour, price range,
  * inStock) must all hold for the SAME active variant, e.g. "Chocolate, under ৳10,000, in stock".

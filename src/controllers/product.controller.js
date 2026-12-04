@@ -7,6 +7,8 @@ import { imageUploadFieldsSchema } from '../validators/product.validator.js';
 // ---- Storefront ----
 export const listPublic = async (req, res) => res.json(await productService.listPublic(req.validatedQuery));
 
+export const filterOptions = async (req, res) => res.json(await productService.publicFilterOptions(req.validatedQuery));
+
 export const getPublic = async (req, res) => res.json({ product: await productService.getPublic(req.params.slug) });
 
 // ---- Admin ----

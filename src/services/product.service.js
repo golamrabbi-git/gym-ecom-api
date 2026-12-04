@@ -43,23 +43,36 @@ const variantData = ({ id, compareAtPrice, ...rest }) => ({
 
 // category / brand filters take an id or a slug. An unknown one matches nothing (empty page, not 404).
 // A category includes the products of all its subcategories.
-export const listPublic = async ({ category, brand, ...query }) => {
-  const empty = { data: [], page: query.page, limit: query.limit, total: 0, totalPages: 0 };
+/** Resolves the category and brand filters to ids; null if either is unknown. */
+const resolveScope = async ({ category, brand }) => {
   let categoryIds;
   if (category) {
     const found =
       (categories.isValidId(category) && (await categories.findById(category))) ||
       (await categories.findBySlug(category.toLowerCase()));
-    if (!found) return empty;
+    if (!found) return null;
     categoryIds = await categoryTreeIds(found.id);
   }
   let brandId;
   if (brand) {
     const found = await brands.findByIdOrSlug(brand);
-    if (!found) return empty;
+    if (!found) return null;
     brandId = found.id;
   }
-  return products.listPublic({ ...query, categories: categoryIds, brand: brandId });
+  return { categories: categoryIds, brand: brandId };
+};
+
+export const listPublic = async ({ category, brand, ...query }) => {
+  const scope = await resolveScope({ category, brand });
+  if (!scope) return { data: [], page: query.page, limit: query.limit, total: 0, totalPages: 0 };
+  return products.listPublic({ ...query, ...scope });
+};
+
+/** Flavours (with product counts) and the price range for the storefront's filters. */
+export const publicFilterOptions = async ({ category, brand, q }) => {
+  const scope = await resolveScope({ category, brand });
+  if (!scope) return { flavours: [], price: null };
+  return products.publicFilterOptions({ q, ...scope });
 };
 
 export const getPublic = async (slug) => {

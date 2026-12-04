@@ -133,6 +133,7 @@ Public (no auth), at `/api/products`, active products only:
 | Method & path | Notes |
 | --- | --- |
 | `GET /` | Product cards `{ id, title, slug, brand, category, image, fromPrice, compareAtPrice, inStock, isFeatured }`, paginated. Filters: `category` (id or slug; includes all its subcategories) and `brand` (id or slug), `flavour`, `minPrice`, `maxPrice`, `inStock=true`, `featured=true`, `q`. Flavour, price and inStock must hold for the **same** variant. Sort: `newest` (default), `price_asc`, `price_desc` (by the lowest active variant price) |
+| `GET /filters` | What the storefront filters can offer: `{ flavours: [{ name, count }], price: { min, max } \| null }` over active variants. Same `category`, `brand` and `q` as the list; `count` is the number of products with that flavour |
 | `GET /:slug` | One product with its active variants, brand and category |
 
 Admin, at `/api/admin/products`:

@@ -167,6 +167,12 @@ const flag = z
   .optional()
   .transform((v) => v === 'true' || v === '1');
 
+export const publicFilterOptionsQuerySchema = z.object({
+  category: z.string().trim().max(100).optional(), // id or slug
+  brand: z.string().trim().max(100).optional(), // id or slug
+  q: paginationShape.q,
+});
+
 export const publicProductListQuerySchema = z.object({
   ...paginationShape,
   category: z.string().trim().max(100).optional(), // id or slug
