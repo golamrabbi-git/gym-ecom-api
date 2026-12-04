@@ -63,6 +63,8 @@ productSchema.pre('validate', function deriveFields() {
 
 // SKUs are unique across all products (uniqueness within one product is checked by the validator).
 productSchema.index({ 'variants.sku': 1 }, { name: 'sku_unique', unique: true });
+// Cart and checkout look products up by a variant id.
+productSchema.index({ 'variants._id': 1 });
 // Storefront category pages, sorted / filtered by price.
 productSchema.index({ status: 1, category: 1, 'variants.price': 1 });
 productSchema.index({ status: 1, brand: 1 });

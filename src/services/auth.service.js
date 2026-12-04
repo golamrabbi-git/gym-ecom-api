@@ -29,6 +29,13 @@ export const register = async ({ name, phone, email, password, avatar }) => {
   return { user: users.toPublic(user), ...(await sessions.issue(user)) };
 };
 
+/**
+ * Checkout by phone: true if an account uses this phone (the storefront then asks for the password),
+ * false if not (it asks for a name and password and registers). Only a yes/no is revealed, and the
+ * route is rate limited like login.
+ */
+export const isPhoneRegistered = async (phone) => !!(await users.findByPhone(phone));
+
 // Log in with phone or email (the validator guarantees exactly one).
 export const login = async ({ phone, email, password }) => {
   const user = phone ? await users.findByPhone(phone) : await users.findByEmail(email);

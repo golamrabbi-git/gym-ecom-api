@@ -7,6 +7,7 @@ import AdminRefreshToken from '../models/adminRefreshToken.model.js';
 import Category from '../models/category.model.js';
 import Brand from '../models/brand.model.js';
 import Product from '../models/product.model.js';
+import Cart from '../models/cart.model.js';
 
 export const connectDB = async () => {
   if (!config.mongoUri) {
@@ -20,7 +21,7 @@ export const connectDB = async () => {
 // Makes each collection's indexes match its schema: creates missing ones and drops ones
 // the schema no longer defines (e.g. the old required-email index on users).
 export const syncIndexes = async () => {
-  for (const Model of [User, Admin, RefreshToken, AdminRefreshToken, Category, Brand, Product]) {
+  for (const Model of [User, Admin, RefreshToken, AdminRefreshToken, Category, Brand, Product, Cart]) {
     const dropped = await Model.syncIndexes();
     if (dropped.length) console.log(`[db] ${Model.collection.name}: dropped outdated indexes ${dropped.join(', ')}`);
   }

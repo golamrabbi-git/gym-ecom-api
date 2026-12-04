@@ -5,6 +5,7 @@ import { authLimiter, uploadLimiter } from '../middlewares/rateLimit.js';
 import { IMAGE_TYPES, uploadSingle } from '../middlewares/upload.js';
 import { validate } from '../middlewares/validate.js';
 import {
+  checkPhoneSchema,
   loginSchema,
   refreshTokenSchema,
   registerSchema,
@@ -14,6 +15,8 @@ import {
 const router = Router();
 
 router.post('/register', authLimiter, validate({ body: registerSchema }), auth.register);
+// Checkout by phone: { exists } decides between login and register.
+router.post('/check-phone', authLimiter, validate({ body: checkPhoneSchema }), auth.checkPhone);
 router.post('/login', authLimiter, validate({ body: loginSchema }), auth.login);
 router.post('/refresh', authLimiter, validate({ body: refreshTokenSchema }), auth.refresh);
 router.post('/logout', validate({ body: refreshTokenSchema }), auth.logout);

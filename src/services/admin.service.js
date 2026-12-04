@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import * as storage from './storage.service.js';
 import * as admins from '../models/admin.store.js';
 import * as users from '../models/user.store.js';
+import * as carts from '../models/cart.store.js';
 import { ROLE_PERMISSIONS } from '../constants/permissions.js';
 import AppError from '../utils/AppError.js';
 import { adminSessions } from './adminAuth.service.js';
@@ -96,6 +97,7 @@ export const deleteUser = async (id) => {
   const user = await users.remove(id);
   if (!user) throw notFound('User');
   await revokeAllUserSessions(id);
+  await carts.removeByUser(id);
   await storage.deleteFileByUrl(user.avatar);
 };
 

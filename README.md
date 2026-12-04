@@ -21,6 +21,7 @@ yarn start      # production
 | Method & path | Auth | Body | Success |
 | --- | --- | --- | --- |
 | `POST /register` | — | `{ name, phone, password, email? }` | 201 `{ user, accessToken, refreshToken }` |
+| `POST /check-phone` | — | `{ phone }` | 200 `{ exists }`: checkout shows login (true) or sign-up (false). Rate limited with login |
 | `POST /login` | — | `{ phone, password }` or `{ email, password }` | 200 `{ user, accessToken, refreshToken }` |
 | `POST /refresh` | — | `{ refreshToken }` | 200 `{ accessToken, refreshToken }` (old token is revoked) |
 | `POST /logout` | — | `{ refreshToken }` | 204 |
@@ -148,6 +149,22 @@ Admin, at `/api/admin/products`:
 
 Deleting a category is refused (409) while products are in it.
 
+### Cart (`/api/cart`)
+
+The logged-in customer's cart (customer access token required). Design and rules: [docs/cart.md](docs/cart.md).
+
+| Method & path | Body | Notes |
+| --- | --- | --- |
+| `GET /` | — | The cart, checked against the live catalog |
+| `POST /items` | `{ variantId, quantity? }` | Adds a variant, or increases its quantity |
+| `PATCH /items/:variantId` | `{ quantity }` | Sets the quantity (1-10). Raising it needs the variant to be buyable |
+| `DELETE /items/:variantId` | — | Removes the line |
+| `DELETE /` | — | Empties the cart |
+| `POST /accept-prices` | — | Accepts current prices, clearing `price_changed` |
+| `POST /merge` | `{ items: [{ variantId, quantity }] }` | Adds a guest (browser) cart after login; returns `{ cart, skipped }` |
+
+Every endpoint except merge returns `{ cart }` with `items`, `itemCount`, `subtotal`, `hasIssues` and `updatedAt`. Each line has a `status`: `ok`, `price_changed`, `insufficient_stock`, `out_of_stock` or `unavailable`; only `ok` lines are ready for checkout. Up to 10 of one variant and 50 lines per cart. Stock counts are never revealed, not even in errors. Deleting a customer deletes their cart.
+
 ### File storage (Cloudflare R2)
 
 Avatars and admin uploads are stored in R2 (S3-compatible) using the `R2_*` settings in `.env`, and served from `R2_PUBLIC_URL`.
@@ -176,7 +193,7 @@ src/
   routes/         # route definitions
   controllers/    # request handlers
   services/       # business logic (auth, admin, storage/R2)
-  models/         # Mongoose models (users, admins, refresh tokens, categories, brands, products) + repositories
+  models/         # Mongoose models (users, admins, refresh tokens, categories, brands, products, carts) + repositories
   constants/      # admin roles and permissions
   validators/     # Zod schemas (applied by middlewares/validate.js)
   middlewares/    # auth, rate limit, 404 + error handler

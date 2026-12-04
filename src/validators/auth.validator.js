@@ -12,6 +12,9 @@ export const registerSchema = z.object({
   avatar: noAvatarSchema, // upload it after registering
 });
 
+// Checkout: the storefront asks whether a phone is registered, then shows login or sign-up.
+export const checkPhoneSchema = z.object({ phone: phoneSchema });
+
 // Users log in with exactly one of phone or email.
 export const loginSchema = z
   .object({

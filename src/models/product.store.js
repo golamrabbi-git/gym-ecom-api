@@ -98,6 +98,35 @@ export const slugExists = async (slug, exceptId) =>
 export const countByCategory = (categoryId) => Product.countDocuments({ category: categoryId });
 export const countByBrand = (brandId) => Product.countDocuments({ brand: brandId });
 
+/**
+ * For the cart: the live catalog data behind each variant id, as a Map of
+ * variantId -> { product: { id, title, slug, status, image }, variant: { id, sku, weight, flavour, price,
+ * compareAtPrice, stock, isActive } }. Ids that match no variant are absent from the Map.
+ */
+export const findByVariantIds = async (variantIds) => {
+  const ids = [...new Set(variantIds)].filter((id) => mongoose.isValidObjectId(id));
+  if (!ids.length) return new Map();
+  const docs = await Product.find({ 'variants._id': { $in: ids } })
+    .select('title slug status images variants')
+    .lean();
+  const wanted = new Set(ids);
+  const found = new Map();
+  for (const doc of docs) {
+    const product = {
+      id: doc._id.toString(),
+      title: doc.title,
+      slug: doc.slug,
+      status: doc.status,
+      image: doc.images?.[0]?.url ?? null,
+    };
+    for (const v of doc.variants) {
+      const id = v._id.toString();
+      if (wanted.has(id)) found.set(id, { product, variant: variantToAdmin(v) });
+    }
+  }
+  return found;
+};
+
 export const findById = async (id) => {
   if (!isValidId(id)) return null;
   return toAdmin(await populated(Product.findById(id)).lean());

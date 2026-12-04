@@ -6,11 +6,11 @@ As of 2026-12-05. Online version: https://claude.ai/artifact/BJ2vTNa7XBeLcscAPWz
 
 An online store for gym supplements in Bangladesh. Customers browse protein, creatine and other supplements by category and brand, order a specific weight and flavour, and pay by cash on delivery or online. Staff manage the catalog and orders from an admin panel.
 
-The catalog and account foundation is built. Selling (cart, orders, payments, delivery) is the next phase. Prices are whole taka (BDT).
+The catalog, account foundation and cart are built. Orders, payments and delivery are the next phase. Prices are whole taka (BDT).
 
 | Part | What it is | Status |
 | --- | --- | --- |
-| API (`gym-ecom-api`) | Express + MongoDB (Atlas), port 5050. Serves both the storefront and the admin panel | Built: accounts, catalog |
+| API (`gym-ecom-api`) | Express + MongoDB (Atlas), port 5050. Serves both the storefront and the admin panel | Built: accounts, catalog, cart |
 | Admin panel (`gym-ecom-admin`) | React (Vite) + shadcn/ui, port 5173 | Built: users, admins, products, categories, brands |
 | Storefront | The customer-facing website | Not started |
 | File storage | Cloudflare R2 for images and uploads | Built |
@@ -23,8 +23,8 @@ Customers and staff are separate account types with separate logins and tokens. 
 
 | Who | Signs in with | Can do |
 | --- | --- | --- |
-| Guest | Nothing | Browse the catalog |
-| Customer | Phone or email + password | Manage their profile and avatar. Later: cart, orders, addresses |
+| Guest | Nothing | Browse the catalog and fill a cart in the browser. Signs in or signs up by phone at checkout |
+| Customer | Phone or email + password | Manage their profile, avatar and cart. Later: orders, addresses |
 | Support (staff) | Email + password | Read users, products, categories, brands; read and update orders |
 | Admin (staff) | Email + password | Everything support can, plus manage users, the catalog and files; read admins |
 | Super admin (staff) | Email + password | Every permission. Creates admins and grants or revokes single permissions. Exactly one; can't be suspended, demoted or deleted |
@@ -134,14 +134,17 @@ Each page and action appears only when the admin has the permission for it. The 
 
 A sample brand (Optimum Nutrition), category (Whey Protein) and product with 10 variants can be loaded with `yarn seed:catalog` in `gym-ecom-api`.
 
-## Cart (Planned, v1)
+## Cart (Built)
+
+Design and API: [cart.md](cart.md).
 
 The cart holds variants, not products, and is checked against the live catalog every time it is read, so it never shows a stale price.
 
 - A logged-in customer's cart is stored on the server and follows them across devices.
-- A guest's cart is kept in the browser and merged into their account cart when they log in.
+- Guests can add to the cart. A guest's cart is kept in the browser's local storage until they log in or sign up, then merged into their account cart and cleared from the browser.
+- Placing an order empties the cart.
 - Each line is one variant and a quantity. Adding the same variant again increases the quantity.
-- A maximum quantity per line (proposed: 10) limits bulk buying of one item.
+- At most 10 of one variant per line, and at most 50 lines per cart.
 - Only active variants of active products that are in stock can be added.
 - When the cart is read, each line shows the current price, and flags anything that changed: a price change, a variant now out of stock or inactive, or a product removed. Flagged lines block checkout until the customer removes or fixes them.
 - The cart shows the item subtotal. Delivery charge and discounts are added at checkout.
@@ -152,11 +155,13 @@ An order is a permanent record of what was bought and at what price. Placing an 
 
 **Placing an order**
 
+- A guest identifies themselves at checkout by phone. If the phone is registered, they enter their password and are logged in; if not, they enter a name and password and an account is created. Their browser cart is then merged into the account cart (see [cart.md](cart.md#guest-checkout)).
 - Checkout re-checks every cart line against the live catalog: price, stock, and active status. Any change stops the checkout and shows what changed.
 - Stock is taken from each variant in the same step, and only if enough is left. If any line fails, nothing is taken.
 - Each line stores a snapshot: product title, SKU, weight, flavour, main image, unit price, quantity and line total. Later catalog edits or deletions don't change past orders.
 - The order stores the delivery address, phone, delivery charge, discount, item subtotal and grand total.
 - Each order gets a readable number, for example `GE-2026-000123`.
+- Once the order is placed, the customer's cart is emptied.
 
 **Order status** — the order status and the payment status are tracked separately.
 
@@ -284,10 +289,10 @@ These follow once customers can order and pay. Phase 2 is ordered by value to th
 
 These need a decision before the orders phase starts. The proposed default is used if nothing else is decided.
 
-- [ ] Guest checkout: can someone order without an account? Proposed: no; registration needs only name, phone and password.
+- [x] Guest checkout: guests shop with a browser cart and, at checkout, log in or sign up by phone (decided).
 - [ ] Cash on delivery advance: should customers outside Dhaka pay the delivery charge online first? Proposed: no in v1.
 - [ ] Delivery rates: what are the inside-Dhaka and outside-Dhaka charges, and is there a free-delivery threshold?
-- [ ] Maximum quantity per cart line. Proposed: 10.
+- [x] Maximum quantity per cart line: 10 (decided for the cart).
 - [ ] Unpaid online order time limit. Proposed: 30 minutes.
 - [ ] Returns policy: within how many days, and for which reasons (damaged, wrong item, sealed only)?
 - [ ] SMS provider for notifications.
