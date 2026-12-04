@@ -57,11 +57,102 @@ On first start the server creates **one super admin** from `SUPER_ADMIN_*` in `.
 
 Roles: `super_admin` (every permission, can't be suspended, demoted or deleted), `admin`, `support`. Role defaults are in `src/constants/permissions.js`; the super admin can grant or revoke single permissions per admin.
 
+### Categories
+
+Products are grouped into categories. A **subcategory is a category with a `parent`**, so any category can have many subcategories (and those can have their own). Stored in the `categories` collection.
+
+A category is `{ id, title, slug, description, image, parent, createdAt, updatedAt }`:
+
+- `title`: required, 1-80 characters, unique (case-insensitive) among categories with the same parent.
+- `slug`: unique URL name. Generated from the title (`Whey Protein` → `whey-protein`, `-2`, `-3`… on collision) unless you send one. It doesn't change when the title does.
+- `description`: optional, max 1000 characters. `null` or `""` removes it.
+- `image`: optional. Set only by uploading (`PUT …/image`), never by sending a URL.
+- `parent`: id of the parent category, or `null` for a top-level category.
+
+Public (no auth), at `/api/categories`:
+
+| Method & path | Success |
+| --- | --- |
+| `GET /` | 200 `{ categories }`: nested tree, each node has `children` |
+| `GET /:idOrSlug` | 200 `{ category }` with `children` (direct subcategories) and `ancestors` (breadcrumb, top-level first) |
+
+Admin, at `/api/admin/categories`:
+
+| Method & path | Body / query | Permission |
+| --- | --- | --- |
+| `GET /` | `?q=&parent=root\|<id>&page=&limit=` (paginated, flat) | `categories:read` |
+| `GET /tree` | (none) | `categories:read` |
+| `GET /:idOrSlug` | (none) | `categories:read` |
+| `POST /` | `{ title, description?, slug?, parent? }` → 201 `{ category }` | `categories:create` |
+| `PATCH /:id` | any of `{ title, description, slug, parent }` (`parent: null` moves it to the top level) | `categories:update` |
+| `DELETE /:id` | 204. Refused with 409 while it still has subcategories | `categories:delete` |
+| `PUT /:id/image` | multipart/form-data, file in `image` (JPG/PNG/WebP, max 5 MB) | `categories:update` |
+| `DELETE /:id/image` | 200 `{ category }` (image `null`, file deleted) | `categories:update` |
+
+A category can't be moved under itself or one of its own subcategories (400). Images are stored at `categories/<categoryId>/<uuid>.<ext>`; replacing or removing the image, or deleting the category, deletes the old file.
+
+### Brands
+
+Stored in the `brands` collection. A brand is `{ id, name, slug, description, logo, createdAt, updatedAt }`. `name` is required and unique (case-insensitive). `slug` is generated from the name unless sent. `logo` is set only by uploading.
+
+| Method & path | Body / query | Permission |
+| --- | --- | --- |
+| `GET /api/brands` | `?q=` (public, all brands A to Z) | — |
+| `GET /api/admin/brands`, `GET /api/admin/brands/:idOrSlug` | `?q=` | `brands:read` |
+| `POST /api/admin/brands` | `{ name, slug?, description? }` | `brands:create` |
+| `PATCH /api/admin/brands/:id` | any of `{ name, slug, description }` (`null` removes description) | `brands:update` |
+| `DELETE /api/admin/brands/:id` | 204. Refused with 409 while products use it | `brands:delete` |
+| `PUT /api/admin/brands/:id/logo` | multipart, file in `logo` (JPG/PNG/WebP, max 2 MB) | `brands:update` |
+| `DELETE /api/admin/brands/:id/logo` | (none) | `brands:update` |
+
+### Products
+
+Gym supplements, stored in the `products` collection. Each product has a brand, one category, and 1 to 100 **variants**. A variant is one weight + flavour combination with its own SKU, price and stock, embedded in the product.
+
+| Field | Notes |
+| --- | --- |
+| `title` | Required, 1-150 characters |
+| `slug` | Unique; generated from the title unless sent |
+| `brand`, `category` | Required ids. The product is listed **only** in its own category, not in the parent or subcategories |
+| `description` | Optional, max 5000 characters |
+| `keyFeatures` | Up to 10 short texts (also used for nutrition facts) |
+| `images` | Up to 8 `{ url, alt }`, first = main image. Set only through the image endpoints |
+| `variants[]` | `{ id, sku, weight, flavour, price, compareAtPrice, stock, isActive }`. `sku` is unique across all products (stored uppercase). Weight + flavour is unique within the product. Flavour is free text. Prices are whole taka (BDT) |
+| `options` | `{ weights, flavours }`, derived from the variants on every save (never sent) |
+| `inStock` | Derived: any active variant with stock > 0 |
+| `status` | `active` or `inactive` (default). Only active products appear on the storefront. An active product needs at least one active variant |
+| `isFeatured` | For a homepage row |
+
+`compareAtPrice` (optional) must be greater than `price`. The storefront never sees stock counts: each variant shows `inStock` instead, and out-of-stock variants are shown but can't be ordered.
+
+Public (no auth), at `/api/products`, active products only:
+
+| Method & path | Notes |
+| --- | --- |
+| `GET /` | Product cards `{ id, title, slug, brand, category, image, fromPrice, compareAtPrice, inStock, isFeatured }`, paginated. Filters: `category` and `brand` (id or slug), `flavour`, `minPrice`, `maxPrice`, `inStock=true`, `featured=true`, `q`. Flavour, price and inStock must hold for the **same** variant. Sort: `newest` (default), `price_asc`, `price_desc` (by the lowest active variant price) |
+| `GET /:slug` | One product with its active variants, brand and category |
+
+Admin, at `/api/admin/products`:
+
+| Method & path | Body / query | Permission |
+| --- | --- | --- |
+| `GET /` | `?q=` (title, slug or SKU) `&status=&category=&brand=&page=&limit=` | `products:read` |
+| `GET /:id` | (none) | `products:read` |
+| `POST /` | `{ title, brand, category, variants, slug?, description?, keyFeatures?, status?, isFeatured? }` → 201 | `products:create` |
+| `PATCH /:id` | Any of the above. `variants` replaces the whole list: send a variant's `id` to keep it | `products:update` |
+| `PATCH /:id/variants/:variantId` | Any of `{ price, compareAtPrice, stock, isActive }` (quick edit) | `products:update` |
+| `DELETE /:id` | 204, also deletes its image files | `products:delete` |
+| `POST /:id/images` | multipart, file in `image` (JPG/PNG/WebP, max 5 MB) + optional `alt`; appended (max 8) | `products:update` |
+| `PATCH /:id/images` | `{ images: [{ url, alt }] }`: reorder or change alt text; must list exactly the current images | `products:update` |
+| `DELETE /:id/images/:index` | Removes one image and its file | `products:update` |
+
+Deleting a category is refused (409) while products are in it.
+
 ### File storage (Cloudflare R2)
 
 Avatars and admin uploads are stored in R2 (S3-compatible) using the `R2_*` settings in `.env`, and served from `R2_PUBLIC_URL`.
 
-- Avatars: `avatars/<userId>/<uuid>.<ext>`; uploaded files: `files/<yyyy>/<mm>/<uuid>.<ext>`. Original file names are never used in keys.
+- Avatars: `avatars/<userId>/<uuid>.<ext>`; category images `categories/<id>/…`, brand logos `brands/<id>/…`, product images `products/<id>/…`; uploaded files: `files/<yyyy>/<mm>/<uuid>.<ext>`. Original file names are never used in keys.
 - The type is detected from the file's bytes, not its name or the browser's claim; SVG is never accepted.
 - Replacing or removing an avatar, or deleting a user, deletes the old file.
 - Without `R2_*` settings the upload endpoints return 503.
@@ -85,9 +176,9 @@ src/
   routes/         # route definitions
   controllers/    # request handlers
   services/       # business logic (auth, admin, storage/R2)
-  models/         # Mongoose models (users, admins, refresh tokens) + repositories
+  models/         # Mongoose models (users, admins, refresh tokens, categories, brands, products) + repositories
   constants/      # admin roles and permissions
   validators/     # Zod schemas (applied by middlewares/validate.js)
   middlewares/    # auth, rate limit, 404 + error handler
-  utils/          # AppError, JWT helpers
+  utils/          # AppError, JWT helpers, slugs
 ```

@@ -1,8 +1,11 @@
 import { Router } from 'express';
 import * as admin from '../controllers/admin.controller.js';
+import * as category from '../controllers/category.controller.js';
+import * as brand from '../controllers/brand.controller.js';
+import * as product from '../controllers/product.controller.js';
 import { authenticateAdmin, requirePermission as can } from '../middlewares/adminAuth.js';
 import { adminAuthLimiter, uploadLimiter } from '../middlewares/rateLimit.js';
-import { FILE_TYPES, uploadSingle } from '../middlewares/upload.js';
+import { FILE_TYPES, IMAGE_TYPES, uploadSingle } from '../middlewares/upload.js';
 import { validate } from '../middlewares/validate.js';
 import { adminLoginSchema, optionalRefreshTokenSchema } from '../validators/auth.validator.js';
 import {
@@ -15,6 +18,19 @@ import {
   updateUserSchema,
   userListQuerySchema,
 } from '../validators/admin.validator.js';
+import {
+  categoryListQuerySchema,
+  createCategorySchema,
+  updateCategorySchema,
+} from '../validators/category.validator.js';
+import { brandListQuerySchema, createBrandSchema, updateBrandSchema } from '../validators/brand.validator.js';
+import {
+  adminProductListQuerySchema,
+  createProductSchema,
+  updateImagesSchema,
+  updateProductSchema,
+  updateVariantSchema,
+} from '../validators/product.validator.js';
 
 const router = Router();
 
@@ -42,6 +58,39 @@ router.get('/users', can('users:read'), validate({ query: userListQuerySchema })
 router.get('/users/:id', can('users:read'), admin.getUser);
 router.patch('/users/:id', can('users:update'), validate({ body: updateUserSchema }), admin.updateUser);
 router.delete('/users/:id', can('users:delete'), admin.deleteUser);
+
+// Categories. A subcategory is a category with a `parent`. /categories/tree must stay above /categories/:idOrSlug.
+router.get('/categories', can('categories:read'), validate({ query: categoryListQuerySchema }), category.list);
+router.get('/categories/tree', can('categories:read'), category.tree);
+router.get('/categories/:idOrSlug', can('categories:read'), category.get);
+router.post('/categories', can('categories:create'), validate({ body: createCategorySchema }), category.create);
+router.patch('/categories/:id', can('categories:update'), validate({ body: updateCategorySchema }), category.update);
+router.delete('/categories/:id', can('categories:delete'), category.remove);
+// multipart/form-data, field "image": JPG, PNG or WebP up to 5 MB
+router.put('/categories/:id/image', can('categories:update'), uploadLimiter, uploadSingle('image', { maxMB: 5, types: IMAGE_TYPES }), category.uploadImage);
+router.delete('/categories/:id/image', can('categories:update'), category.deleteImage);
+
+// Brands
+router.get('/brands', can('brands:read'), validate({ query: brandListQuerySchema }), brand.list);
+router.get('/brands/:idOrSlug', can('brands:read'), brand.get);
+router.post('/brands', can('brands:create'), validate({ body: createBrandSchema }), brand.create);
+router.patch('/brands/:id', can('brands:update'), validate({ body: updateBrandSchema }), brand.update);
+router.delete('/brands/:id', can('brands:delete'), brand.remove);
+// multipart/form-data, field "logo": JPG, PNG or WebP up to 2 MB
+router.put('/brands/:id/logo', can('brands:update'), uploadLimiter, uploadSingle('logo', { maxMB: 2, types: IMAGE_TYPES }), brand.uploadLogo);
+router.delete('/brands/:id/logo', can('brands:update'), brand.deleteLogo);
+
+// Products (variants embedded). Images are managed only through the /images routes.
+router.get('/products', can('products:read'), validate({ query: adminProductListQuerySchema }), product.list);
+router.get('/products/:id', can('products:read'), product.get);
+router.post('/products', can('products:create'), validate({ body: createProductSchema }), product.create);
+router.patch('/products/:id', can('products:update'), validate({ body: updateProductSchema }), product.update);
+router.delete('/products/:id', can('products:delete'), product.remove);
+router.patch('/products/:id/variants/:variantId', can('products:update'), validate({ body: updateVariantSchema }), product.updateVariant);
+// multipart/form-data, field "image" (JPG, PNG or WebP up to 5 MB) + optional text field "alt"; appended to the list
+router.post('/products/:id/images', can('products:update'), uploadLimiter, uploadSingle('image', { maxMB: 5, types: IMAGE_TYPES }), product.addImage);
+router.patch('/products/:id/images', can('products:update'), validate({ body: updateImagesSchema }), product.updateImages);
+router.delete('/products/:id/images/:index', can('products:update'), product.removeImage);
 
 // multipart/form-data, field "file": JPG, PNG, WebP, GIF or PDF up to 10 MB
 router.post('/files', can('files:upload'), uploadLimiter, uploadSingle('file', { maxMB: 10, types: FILE_TYPES }), admin.uploadFile);
