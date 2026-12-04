@@ -19,3 +19,6 @@ export const clear = async (req, res) => res.json({ cart: await cartService.clea
 export const acceptPrices = async (req, res) => res.json({ cart: await cartService.acceptPrices(req.user.id) });
 
 export const merge = async (req, res) => res.json(await cartService.mergeCart(req.user.id, req.body));
+
+// Public: a guest's browser cart, checked against the catalog. Nothing is stored.
+export const preview = async (req, res) => res.json({ cart: await cartService.previewCart(req.body) });

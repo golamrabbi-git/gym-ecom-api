@@ -33,3 +33,18 @@ export const mergeCartSchema = z.object({
     )
     .max(MAX_CART_LINES, `At most ${MAX_CART_LINES} items`),
 });
+
+// A guest (browser) cart to price and check without logging in. `price` is the price the guest
+// saw when adding, used only to flag a price change; it is never charged.
+export const previewCartSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        variantId: variantIdSchema,
+        quantity: z.number({ error: 'Quantity must be a whole number' }).int('Quantity must be a whole number').min(1).max(1000),
+        price: z.number().int().min(0).optional(),
+      }),
+      { error: 'items must be a list' },
+    )
+    .max(MAX_CART_LINES, `At most ${MAX_CART_LINES} items`),
+});

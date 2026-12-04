@@ -6,6 +6,6 @@ import { brandListQuerySchema } from '../validators/brand.validator.js';
 // Public, read-only (storefront brand filter). Mounted at /api/brands.
 const router = Router();
 
-router.get('/', validate({ query: brandListQuerySchema }), brand.list);
+router.get('/', validate({ query: brandListQuerySchema }), brand.publicList); // with product counts and cover photos
 
 export default router;

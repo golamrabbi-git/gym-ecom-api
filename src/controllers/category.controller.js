@@ -7,6 +7,12 @@ export const tree = async (_req, res) => res.json({ categories: await categorySe
 
 export const get = async (req, res) => res.json({ category: await categoryService.getCategory(req.params.idOrSlug) });
 
+// ---- Storefront: the same, with product counts and cover photos ----
+export const publicTree = async (_req, res) => res.json({ categories: await categoryService.getPublicTree() });
+
+export const publicGet = async (req, res) =>
+  res.json({ category: await categoryService.getPublicCategory(req.params.idOrSlug) });
+
 // ---- Admin ----
 export const list = async (req, res) => res.json(await categoryService.listCategories(req.validatedQuery));
 

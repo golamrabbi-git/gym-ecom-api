@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "seed:catalog": "node src/scripts/seed-catalog.js"
+    "seed:catalog": "node src/scripts/seed-catalog.js",
+    "seed:products": "node src/scripts/seed-products.js"
   },
   "keywords": [],
   "author": "",

@@ -33,6 +33,8 @@ yarn start      # production
 
 A user is `{ id, name, phone, email, avatar, status, createdAt, updatedAt }`. `phone` is **required and unique**. Bangladeshi numbers can be sent as `01712345678` or `+8801712345678` (spaces and dashes are ignored) and are always stored and returned as `+8801712345678`; other countries use `+` international format; `email` (unique when set) is optional. `avatar` is `null` until the user uploads an image with `PUT /me/avatar` — it can't be set to a URL.
 
+**Cookie mode (storefront).** With the header `X-Auth-Mode: cookie`, register, login and refresh set the refresh token as an httpOnly cookie `user_rt` (path `/api/auth`) instead of returning it, and refresh/logout read it from that cookie. Without the header, tokens stay in the JSON body (Postman, apps).
+
 Send the access token as `Authorization: Bearer <accessToken>`. Access tokens last 15 minutes and refresh tokens 7 days (set these in `.env`).
 Users and refresh tokens are stored in MongoDB (`users` and `refreshtokens` collections). Set `MONGODB_URI` in `.env`; the server won't start without a database connection. Expired refresh tokens are removed automatically by a TTL index.
 
@@ -74,8 +76,8 @@ Public (no auth), at `/api/categories`:
 
 | Method & path | Success |
 | --- | --- |
-| `GET /` | 200 `{ categories }`: nested tree, each node has `children` |
-| `GET /:idOrSlug` | 200 `{ category }` with `children` (direct subcategories) and `ancestors` (breadcrumb, top-level first) |
+| `GET /` | 200 `{ categories }`: nested tree, each node has `children`, `productCount` (active products in it and all its subcategories) and `coverImages` (up to 3 of their photos, for cards) |
+| `GET /:idOrSlug` | 200 `{ category }` with `children` (direct subcategories) and `ancestors` (breadcrumb, top-level first). The category and each child also have `productCount` and `coverImages` |
 
 Admin, at `/api/admin/categories`:
 
@@ -98,7 +100,7 @@ Stored in the `brands` collection. A brand is `{ id, name, slug, description, lo
 
 | Method & path | Body / query | Permission |
 | --- | --- | --- |
-| `GET /api/brands` | `?q=` (public, all brands A to Z) | — |
+| `GET /api/brands` | `?q=` (public, all brands A to Z, each with `productCount` and `coverImages`: up to 3 product photos) | — |
 | `GET /api/admin/brands`, `GET /api/admin/brands/:idOrSlug` | `?q=` | `brands:read` |
 | `POST /api/admin/brands` | `{ name, slug?, description? }` | `brands:create` |
 | `PATCH /api/admin/brands/:id` | any of `{ name, slug, description }` (`null` removes description) | `brands:update` |
@@ -114,7 +116,7 @@ Gym supplements, stored in the `products` collection. Each product has a brand, 
 | --- | --- |
 | `title` | Required, 1-150 characters |
 | `slug` | Unique; generated from the title unless sent |
-| `brand`, `category` | Required ids. The product is listed **only** in its own category, not in the parent or subcategories |
+| `brand`, `category` | Required ids. On the storefront the product is listed in its own category **and every parent above it** (`?category=` includes all subcategories) |
 | `description` | Optional, max 5000 characters |
 | `keyFeatures` | Up to 10 short texts (also used for nutrition facts) |
 | `images` | Up to 8 `{ url, alt }`, first = main image. Set only through the image endpoints |
@@ -130,7 +132,7 @@ Public (no auth), at `/api/products`, active products only:
 
 | Method & path | Notes |
 | --- | --- |
-| `GET /` | Product cards `{ id, title, slug, brand, category, image, fromPrice, compareAtPrice, inStock, isFeatured }`, paginated. Filters: `category` and `brand` (id or slug), `flavour`, `minPrice`, `maxPrice`, `inStock=true`, `featured=true`, `q`. Flavour, price and inStock must hold for the **same** variant. Sort: `newest` (default), `price_asc`, `price_desc` (by the lowest active variant price) |
+| `GET /` | Product cards `{ id, title, slug, brand, category, image, fromPrice, compareAtPrice, inStock, isFeatured }`, paginated. Filters: `category` (id or slug; includes all its subcategories) and `brand` (id or slug), `flavour`, `minPrice`, `maxPrice`, `inStock=true`, `featured=true`, `q`. Flavour, price and inStock must hold for the **same** variant. Sort: `newest` (default), `price_asc`, `price_desc` (by the lowest active variant price) |
 | `GET /:slug` | One product with its active variants, brand and category |
 
 Admin, at `/api/admin/products`:
@@ -151,7 +153,7 @@ Deleting a category is refused (409) while products are in it.
 
 ### Cart (`/api/cart`)
 
-The logged-in customer's cart (customer access token required). Design and rules: [docs/cart.md](docs/cart.md).
+The logged-in customer's cart (customer access token required, except `POST /preview`). Design and rules: [docs/cart.md](docs/cart.md).
 
 | Method & path | Body | Notes |
 | --- | --- | --- |
@@ -162,6 +164,7 @@ The logged-in customer's cart (customer access token required). Design and rules
 | `DELETE /` | — | Empties the cart |
 | `POST /accept-prices` | — | Accepts current prices, clearing `price_changed` |
 | `POST /merge` | `{ items: [{ variantId, quantity }] }` | Adds a guest (browser) cart after login; returns `{ cart, skipped }` |
+| `POST /preview` | `{ items: [{ variantId, quantity, price? }] }` | **Public.** Checks a guest's browser cart without storing it; same `{ cart }` shape |
 
 Every endpoint except merge returns `{ cart }` with `items`, `itemCount`, `subtotal`, `hasIssues` and `updatedAt`. Each line has a `status`: `ok`, `price_changed`, `insufficient_stock`, `out_of_stock` or `unavailable`; only `ok` lines are ready for checkout. Up to 10 of one variant and 50 lines per cart. Stock counts are never revealed, not even in errors. Deleting a customer deletes their cart.
 

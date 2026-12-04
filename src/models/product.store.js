@@ -92,6 +92,24 @@ const populated = (query) => query.populate('brand', BRAND_FIELDS).populate('cat
 
 export const isValidId = (id) => mongoose.isValidObjectId(id);
 
+/**
+ * Active products grouped by `field` ('category' or 'brand'): how many there are, and the main
+ * photos of up to COVER_IMAGES of them (featured first, then newest), for category and brand cards.
+ * Returns a Map keyed by the category or brand id.
+ */
+export const COVER_IMAGES = 3;
+export const activeStatsBy = async (field) => {
+  const rows = await Product.aggregate([
+    { $match: { status: 'active' } },
+    { $sort: { isFeatured: -1, createdAt: -1 } },
+    { $project: { key: `$${field}`, image: { $arrayElemAt: ['$images.url', 0] } } },
+    { $group: { _id: '$key', count: { $sum: 1 }, images: { $push: '$image' } } },
+  ]);
+  return new Map(
+    rows.map((r) => [r._id.toString(), { count: r.count, images: r.images.filter(Boolean).slice(0, COVER_IMAGES) }]),
+  );
+};
+
 export const slugExists = async (slug, exceptId) =>
   Boolean(await Product.exists({ slug, ...(exceptId && { _id: { $ne: exceptId } }) }));
 
@@ -196,13 +214,14 @@ const SORTS = {
 };
 
 /**
- * Active products as cards. `category` / `brand` are ids. Variant filters (flavour, price range,
+ * Active products as cards. `categories` is a list of category ids (a category and all its
+ * subcategories); `brand` is an id. Variant filters (flavour, price range,
  * inStock) must all hold for the SAME active variant, e.g. "Chocolate, under ৳10,000, in stock".
  */
-export const listPublic = async ({ q, category, brand, flavour, minPrice, maxPrice, inStock, featured, sort, page, limit }) => {
+export const listPublic = async ({ q, categories, brand, flavour, minPrice, maxPrice, inStock, featured, sort, page, limit }) => {
   const match = { status: 'active' };
   if (q) match.title = new RegExp(escapeRegex(q), 'i');
-  if (category) match.category = new ObjectId(category);
+  if (categories) match.category = { $in: categories.map((id) => new ObjectId(id)) };
   if (brand) match.brand = new ObjectId(brand);
   if (featured) match.isFeatured = true;
 

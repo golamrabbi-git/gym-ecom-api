@@ -33,10 +33,6 @@ export const adminLoginSchema = z.object({
   password: requiredPassword,
 });
 
-export const refreshTokenSchema = z.object({
-  refreshToken: z.string({ error: 'refreshToken is required' }).min(1, 'refreshToken is required'),
-});
-
 // Admin refresh/logout: the token may instead come from the httpOnly cookie (X-Auth-Mode: cookie).
 export const optionalRefreshTokenSchema = z.object({
   refreshToken: z.string().min(1, 'refreshToken must not be empty').optional(),

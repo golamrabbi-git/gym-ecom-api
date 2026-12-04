@@ -7,7 +7,7 @@ import { validate } from '../middlewares/validate.js';
 import {
   checkPhoneSchema,
   loginSchema,
-  refreshTokenSchema,
+  optionalRefreshTokenSchema,
   registerSchema,
   updateProfileSchema,
 } from '../validators/auth.validator.js';
@@ -18,8 +18,9 @@ router.post('/register', authLimiter, validate({ body: registerSchema }), auth.r
 // Checkout by phone: { exists } decides between login and register.
 router.post('/check-phone', authLimiter, validate({ body: checkPhoneSchema }), auth.checkPhone);
 router.post('/login', authLimiter, validate({ body: loginSchema }), auth.login);
-router.post('/refresh', authLimiter, validate({ body: refreshTokenSchema }), auth.refresh);
-router.post('/logout', validate({ body: refreshTokenSchema }), auth.logout);
+// The refresh token comes in the body, or from the user_rt cookie in cookie mode.
+router.post('/refresh', authLimiter, validate({ body: optionalRefreshTokenSchema }), auth.refresh);
+router.post('/logout', validate({ body: optionalRefreshTokenSchema }), auth.logout);
 router.get('/me', authenticate, auth.me);
 router.patch('/me', authenticate, validate({ body: updateProfileSchema }), auth.updateMe);
 // multipart/form-data, field "avatar": JPG, PNG or WebP up to 2 MB

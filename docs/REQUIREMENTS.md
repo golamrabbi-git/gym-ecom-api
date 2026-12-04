@@ -12,7 +12,7 @@ The catalog, account foundation and cart are built. Orders, payments and deliver
 | --- | --- | --- |
 | API (`gym-ecom-api`) | Express + MongoDB (Atlas), port 5050. Serves both the storefront and the admin panel | Built: accounts, catalog, cart |
 | Admin panel (`gym-ecom-admin`) | React (Vite) + shadcn/ui, port 5173 | Built: users, admins, products, categories, brands |
-| Storefront | The customer-facing website | Not started |
+| Storefront (`gym-ecom-web`) | React (Vite) + shadcn/ui, port 5174 | Built: catalog, cart, sign-in by phone, account. Checkout stops before placing the order |
 | File storage | Cloudflare R2 for images and uploads | Built |
 
 In this document, **Built** means implemented and tested against the running API. **Planned** means a requirement for a later phase.
@@ -72,7 +72,7 @@ The catalog has categories, brands and products. Each product has one brand, one
 | --- | --- |
 | Title | Required, up to 150 characters |
 | Slug | Unique web address; generated from the title unless set |
-| Brand, category | Required. Listed only in its own category, not in the parent or subcategories |
+| Brand, category | Required. Listed in its own category and on every parent category's page |
 | Description | Optional, up to 5,000 characters |
 | Key features | Up to 10 lines of 150 characters; also used for nutrition facts |
 | Images | Up to 8; the first is the main image |
@@ -256,7 +256,7 @@ These follow once customers can order and pay. Phase 2 is ordered by value to th
 
 | Phase | Feature | Requirement summary |
 | --- | --- | --- |
-| 2 | Storefront website | The customer-facing site: home, category and brand pages, product page, cart, checkout, account, order history |
+| 2 | Storefront: orders | Address, payment and placing the order at checkout; order history in the account |
 | 2 | Coupons | Percentage or fixed amount; minimum order; start and end dates; total and per-customer usage limits |
 | 2 | Sales dashboard | Sales today and this month, orders by status, best sellers, low-stock alerts |
 | 2 | Stock history | Every stock change recorded with its reason: order, cancellation, return, manual edit, and who made it |

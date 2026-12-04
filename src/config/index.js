@@ -42,7 +42,7 @@ export default {
   },
   superAdmin,
   // Browser origins allowed to call the API with credentials (cookies). Comma-separated.
-  corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:5173')
+  corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174')
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean),
@@ -53,6 +53,12 @@ export default {
     // or admin.example.com + api.example.com). Use 'none' (requires HTTPS) for different sites.
     sameSite: process.env.ADMIN_COOKIE_SAMESITE || 'strict',
     secure: env === 'production' || process.env.ADMIN_COOKIE_SAMESITE === 'none',
+  },
+  // httpOnly cookie that carries the customer refresh token for the storefront. Same rules as above.
+  userCookie: {
+    name: 'user_rt',
+    sameSite: process.env.USER_COOKIE_SAMESITE || 'strict',
+    secure: env === 'production' || process.env.USER_COOKIE_SAMESITE === 'none',
   },
   r2: {
     accountId: process.env.R2_ACCOUNT_ID,

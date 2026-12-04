@@ -4,6 +4,9 @@ import * as brandService from '../services/brand.service.js';
 
 export const list = async (req, res) => res.json({ brands: await brandService.listBrands(req.validatedQuery) });
 
+// Storefront: with product counts and cover photos.
+export const publicList = async (req, res) => res.json({ brands: await brandService.listPublicBrands(req.validatedQuery) });
+
 export const get = async (req, res) => res.json({ brand: await brandService.getBrand(req.params.idOrSlug) });
 
 export const create = async (req, res) => res.status(201).json({ brand: await brandService.createBrand(req.body) });

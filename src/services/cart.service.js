@@ -89,6 +89,38 @@ const assertRoomFor = (doc) => {
 
 export const getCart = async (userId) => present(await carts.findByUser(userId));
 
+/**
+ * A guest's browser cart, checked the same way as a saved cart (statuses, live prices, subtotal).
+ * Nothing is stored. Duplicate variants are combined and quantities capped at the per-line limit.
+ * Lines whose product is gone have no title: the storefront shows what it saved when adding.
+ */
+export const previewCart = async ({ items }) => {
+  const lines = new Map();
+  for (const { variantId, quantity, price } of items) {
+    const line = lines.get(variantId) ?? { quantity: 0, price };
+    line.quantity = Math.min(line.quantity + quantity, MAX_QUANTITY_PER_LINE);
+    lines.set(variantId, line);
+  }
+  const live = await products.findByVariantIds([...lines.keys()]);
+  const cartItems = [...lines].map(([variantId, { quantity, price }]) => {
+    const found = live.get(variantId);
+    return {
+      product: found?.product.id ?? null,
+      variant: variantId,
+      quantity,
+      title: found?.product.title ?? null,
+      slug: found?.product.slug ?? null,
+      image: found?.product.image ?? null,
+      sku: found?.variant.sku ?? null,
+      weight: found?.variant.weight ?? null,
+      flavour: found?.variant.flavour ?? null,
+      // Without the price the guest saw, compare against the current one (no price_changed flag).
+      price: price ?? found?.variant.price ?? 0,
+    };
+  });
+  return present({ items: cartItems, updatedAt: null });
+};
+
 export const addItem = async (userId, { variantId, quantity }) => {
   const live = await sellableVariant(variantId);
   const { cart } = await carts.modify(userId, (doc) => {

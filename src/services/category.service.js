@@ -59,6 +59,63 @@ export const getTree = async () => {
   return roots;
 };
 
+// A category's id followed by the ids of all its subcategories, at every depth.
+export const categoryTreeIds = async (id) => {
+  const all = await categories.findAll();
+  const childrenOf = new Map();
+  for (const c of all) {
+    if (!c.parent) continue;
+    if (!childrenOf.has(c.parent)) childrenOf.set(c.parent, []);
+    childrenOf.get(c.parent).push(c.id);
+  }
+  const ids = [];
+  const visit = (current) => {
+    ids.push(current);
+    for (const child of childrenOf.get(current) ?? []) visit(child);
+  };
+  visit(id);
+  return ids;
+};
+
+// Storefront tree: each category also gets `productCount` (active products in it and all its
+// subcategories) and `coverImages` (up to 3 product photos from the same, for cards).
+export const getPublicTree = async () => {
+  const [tree, stats] = await Promise.all([getTree(), products.activeStatsBy('category')]);
+  const decorate = (node) => {
+    node.children.forEach(decorate);
+    const own = stats.get(node.id) ?? { count: 0, images: [] };
+    node.productCount = own.count + node.children.reduce((sum, c) => sum + c.productCount, 0);
+    node.coverImages = [...new Set([...own.images, ...node.children.flatMap((c) => c.coverImages)])].slice(0, products.COVER_IMAGES);
+  };
+  tree.forEach(decorate);
+  return tree;
+};
+
+// Storefront detail: as getCategory, with productCount and coverImages on the category and its subcategories.
+export const getPublicCategory = async (idOrSlug) => {
+  const category = await getCategory(idOrSlug);
+  const find = (nodes) => {
+    for (const n of nodes) {
+      if (n.id === category.id) return n;
+      const hit = find(n.children);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const node = find(await getPublicTree());
+  const byId = new Map((node?.children ?? []).map((c) => [c.id, c]));
+  return {
+    ...category,
+    productCount: node?.productCount ?? 0,
+    coverImages: node?.coverImages ?? [],
+    children: category.children.map((c) => ({
+      ...c,
+      productCount: byId.get(c.id)?.productCount ?? 0,
+      coverImages: byId.get(c.id)?.coverImages ?? [],
+    })),
+  };
+};
+
 // By id or slug, with its direct subcategories and the path to it (for breadcrumbs).
 export const getCategory = async (idOrSlug) => {
   const category =

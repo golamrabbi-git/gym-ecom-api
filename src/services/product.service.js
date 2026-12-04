@@ -6,6 +6,7 @@ import * as categories from '../models/category.store.js';
 import { MAX_IMAGES } from '../models/product.model.js';
 import AppError from '../utils/AppError.js';
 import { slugify, uniqueSlug } from '../utils/slug.js';
+import { categoryTreeIds } from './category.service.js';
 
 const notFound = () => new AppError(404, 'Product not found');
 
@@ -41,15 +42,16 @@ const variantData = ({ id, compareAtPrice, ...rest }) => ({
 // ---- Storefront ----
 
 // category / brand filters take an id or a slug. An unknown one matches nothing (empty page, not 404).
+// A category includes the products of all its subcategories.
 export const listPublic = async ({ category, brand, ...query }) => {
   const empty = { data: [], page: query.page, limit: query.limit, total: 0, totalPages: 0 };
-  let categoryId;
+  let categoryIds;
   if (category) {
     const found =
       (categories.isValidId(category) && (await categories.findById(category))) ||
       (await categories.findBySlug(category.toLowerCase()));
     if (!found) return empty;
-    categoryId = found.id;
+    categoryIds = await categoryTreeIds(found.id);
   }
   let brandId;
   if (brand) {
@@ -57,7 +59,7 @@ export const listPublic = async ({ category, brand, ...query }) => {
     if (!found) return empty;
     brandId = found.id;
   }
-  return products.listPublic({ ...query, category: categoryId, brand: brandId });
+  return products.listPublic({ ...query, categories: categoryIds, brand: brandId });
 };
 
 export const getPublic = async (slug) => {

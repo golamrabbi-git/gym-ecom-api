@@ -32,7 +32,7 @@ const productSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true, maxlength: 150 },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 100 },
     brand: { type: mongoose.Schema.Types.ObjectId, ref: 'Brand', required: true },
-    // Listed only in this category, not in its parent or its subcategories.
+    // Its own category. The storefront also lists it on every parent category's page.
     category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', required: true },
     description: { type: String, trim: true, maxlength: 5000 },
     keyFeatures: { type: [{ type: String, trim: true, maxlength: 150 }], default: [] },

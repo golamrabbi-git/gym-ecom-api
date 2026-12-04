@@ -109,7 +109,7 @@ Every cart endpoint returns `{ cart }`:
 
 ## Endpoints
 
-All at `/api/cart`, customer access token required (`Authorization: Bearer …`).
+All at `/api/cart`, customer access token required (`Authorization: Bearer …`), except `POST /preview`.
 
 | Method & path | Body | Result |
 | --- | --- | --- |
@@ -120,6 +120,7 @@ All at `/api/cart`, customer access token required (`Authorization: Bearer …`)
 | `DELETE /` | — | Empties the cart |
 | `POST /accept-prices` | — | Sets every line's remembered price to the current price, clearing `price_changed` |
 | `POST /merge` | `{ items: [{ variantId, quantity }] }` (up to 50) | Adds the guest cart's lines. Returns `{ cart, skipped }` |
+| `POST /preview` (no login) | `{ items: [{ variantId, quantity, price? }] }` (up to 50) | Checks a guest's browser cart without storing it. `price` is what the guest saw when adding, used only for `price_changed`. Lines whose product is gone have `title: null`; the storefront shows what it saved |
 
 ### Rules on add and quantity change
 

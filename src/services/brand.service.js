@@ -17,6 +17,13 @@ const freeSlug = (name) => uniqueSlug(slugify(name, 'brand'), (slug) => brands.s
 
 export const listBrands = (query) => brands.list(query);
 
+// Storefront list: each brand also gets `productCount` (active products) and `coverImages`
+// (up to 3 of their product photos, for cards).
+export const listPublicBrands = async (query) => {
+  const [list, stats] = await Promise.all([brands.list(query), products.activeStatsBy('brand')]);
+  return list.map((b) => ({ ...b, productCount: stats.get(b.id)?.count ?? 0, coverImages: stats.get(b.id)?.images ?? [] }));
+};
+
 export const getBrand = async (idOrSlug) => {
   const brand = await brands.findByIdOrSlug(idOrSlug);
   if (!brand) throw notFound();
