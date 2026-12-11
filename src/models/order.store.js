@@ -42,6 +42,7 @@ const common = (doc) => ({
   subtotal: doc.subtotal,
   deliveryCharge: doc.deliveryCharge,
   discount: doc.discount ?? 0,
+  coupon: doc.coupon?.code ? { code: doc.coupon.code, type: doc.coupon.type, value: doc.coupon.value } : null,
   total: doc.total,
   trackingNumber: doc.trackingNumber ?? null,
   createdAt: doc.createdAt.toISOString(),
@@ -168,3 +169,7 @@ export const listAdmin = async ({ page: p, limit, ...filters }) => {
   for (const { _id, n } of counts) statusCounts[_id] = n;
   return { ...result, statusCounts };
 };
+
+/** How many of this customer's orders used the coupon, not counting cancelled ones. */
+export const countCouponUses = (userId, code, session) =>
+  Order.countDocuments({ user: userId, 'coupon.code': code, status: { $ne: 'cancelled' } }).session(session ?? null);

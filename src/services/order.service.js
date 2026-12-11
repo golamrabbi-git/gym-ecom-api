@@ -11,6 +11,7 @@ import { NEXT_PAYMENT_STATUSES, NEXT_STATUSES } from '../models/order.model.js';
 import { divisionOf, INSIDE_DHAKA_DISTRICT } from '../constants/locations.js';
 import { statusOf } from './cart.service.js';
 import * as stock from './stock.service.js';
+import * as coupons from './coupon.service.js';
 import AppError from '../utils/AppError.js';
 
 // Design: docs/REQUIREMENTS.md, "Orders and stock" and "Payments". Stock counts are never revealed
@@ -36,7 +37,7 @@ const linesOf = (order) => order.items.map((i) => ({ product: i.product, variant
  * live catalog, takes the stock, creates the order and empties the cart. If anything has changed
  * since the customer last saw the cart, nothing happens and they are sent back to review it.
  */
-export const placeOrder = async (userId, { addressId, address: typed, saveAddress, paymentMethod, expectedTotal }) => {
+export const placeOrder = async (userId, { addressId, address: typed, saveAddress, paymentMethod, expectedTotal, couponCode }) => {
   const user = await users.findById(userId);
   if (!user) throw new AppError(401, 'Account not found');
   if (user.status !== 'active') throw new AppError(403, 'Your account is suspended');
@@ -95,9 +96,15 @@ export const placeOrder = async (userId, { addressId, address: typed, saveAddres
     }
 
     const subtotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
-    const deliveryCharge = deliveryChargeFor(await settings.deliveryRates(session), address.district, subtotal);
-    if (expectedTotal !== undefined && expectedTotal !== subtotal + deliveryCharge) {
-      throw new AppError(409, 'The delivery charge has changed. Please check the new total and place the order again.', [
+    // A coupon is checked again here (dates, limits, minimum) and its use counted in this transaction.
+    const applied = couponCode ? await coupons.resolve(couponCode, { userId, subtotal, session, status: 409 }) : null;
+    if (applied) await coupons.takeUse(applied.coupon, session);
+    const discount = applied?.discount ?? 0;
+    // Free delivery is judged on what the customer pays for the goods, after the discount.
+    const deliveryCharge = deliveryChargeFor(await settings.deliveryRates(session), address.district, subtotal - discount);
+    const total = subtotal - discount + deliveryCharge;
+    if (expectedTotal !== undefined && expectedTotal !== total) {
+      throw new AppError(409, 'Your total has changed (delivery charge or discount). Please check it and place the order again.', [
         { field: 'total', message: 'total_changed' },
       ]);
     }
@@ -111,8 +118,9 @@ export const placeOrder = async (userId, { addressId, address: typed, saveAddres
         paymentMethod,
         subtotal,
         deliveryCharge,
-        discount: 0,
-        total: subtotal + deliveryCharge,
+        discount,
+        ...(applied && { coupon: { code: applied.coupon.code, type: applied.coupon.type, value: applied.coupon.value } }),
+        total,
         history: [{ type: 'placed', by: { kind: 'customer', id: userId, name: user.name } }],
       },
       session,
@@ -159,6 +167,7 @@ export const cancelMyOrder = async (userId, number) => {
     });
     if (!changed) throw notFound();
     if (changed.before.status !== 'cancelled') {
+      if (changed.order.coupon?.code) await coupons.returnUse(changed.order.coupon.code, session);
       const stockAfter = await products.returnStock(linesOf(changed.order), session);
       await stock.recordOrder(
         {
@@ -243,6 +252,10 @@ export const updateOrder = async (number, { status, paymentStatus, trackingNumbe
       doc.history.push(...events.map((e) => ({ ...e, by })));
     });
     if (!changed) throw notFound();
+    // A cancelled order gives its coupon use back (a returned one keeps it: the coupon was used).
+    if (changed.before.status !== 'cancelled' && changed.order.status === 'cancelled' && changed.order.coupon?.code) {
+      await coupons.returnUse(changed.order.coupon.code, session);
+    }
     if (putBack) {
       const stockAfter = await products.returnStock(linesOf(changed.order), session);
       await stock.recordOrder(

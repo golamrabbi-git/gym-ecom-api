@@ -176,9 +176,10 @@ The logged-in customer's orders (customer access token required, except `GET /ch
 | Method & path | Body / query | Notes |
 | --- | --- | --- |
 | `GET /checkout-options` | — | **Public.** `{ delivery: { insideDhaka, outsideDhaka, freeOver }, paymentMethods, divisions }` (division → districts) |
-| `POST /` | `{ addressId }` or `{ address: { name, phone, district, area, street, note? }, saveAddress? }`, plus `expectedTotal?`, `paymentMethod?: 'cod'` | Places the cart as an order (201 `{ order }`). In one transaction: re-checks every line, takes the stock, creates the order (with a copy of the address), saves a typed address to the address book if asked, empties the cart. 409 with detail `cart_changed` if the cart changed or an item sold out, `total_changed` if `expectedTotal` no longer matches (delivery rates changed); 404 `addressId` for an unknown address; 400 if the cart is empty |
+| `POST /` | `{ addressId }` or `{ address: { name, phone, district, area, street, note? }, saveAddress? }`, plus `expectedTotal?`, `couponCode?`, `paymentMethod?: 'cod'` | Places the cart as an order (201 `{ order }`). In one transaction: re-checks every line, takes the stock, creates the order (with a copy of the address), saves a typed address to the address book if asked, empties the cart. 409 with detail `cart_changed` if the cart changed or an item sold out, `total_changed` if `expectedTotal` no longer matches (delivery rates or discount changed), detail `couponCode` if the coupon no longer applies; 404 `addressId` for an unknown address; 400 if the cart is empty |
 | `GET /` | `page`, `limit` | The customer's orders, newest first |
 | `GET /:number` | — | One order, e.g. `GE-2026-000001` |
+| `POST /coupon` | `{ code }` | What a coupon takes off the current cart: `{ coupon: { code, description, type, value, maxDiscount, minSubtotal }, discount, subtotal }`. 400 with detail `couponCode` and the reason (not valid, not started, expired, fully used, minimum not met, already used) |
 | `POST /:number/cancel` | — | Only while pending; the stock goes back. Repeating it is harmless |
 
 The customer's order has a `timeline` of the statuses reached; staff notes and names are never shown to customers.
@@ -213,6 +214,18 @@ The customer's saved delivery addresses (customer access token required). Up to 
 | `PATCH /settings/delivery` | Any of `{ insideDhaka, outsideDhaka, freeOver }` (whole taka, 0–1,000,000; `freeOver: 0` = off) | `settings:update`. Applies to orders placed afterwards |
 
 New permissions `settings:read` and `settings:update` are in the admin role's defaults; existing admins (other than the super admin) need them granted.
+
+### Coupons (`/api/admin/coupons`)
+
+| Method & path | Body / query | Permission |
+| --- | --- | --- |
+| `GET /coupons` | `page, limit, q` (code or description), `state` (`active`, `scheduled`, `expired`, `inactive`) | `coupons:read` |
+| `GET /coupons/:id` | — | `coupons:read` |
+| `POST /coupons` | `{ code, type: 'percent' \| 'fixed', value, description?, maxDiscount?, minSubtotal?, startsOn?, endsOn?, usageLimit?, perCustomerLimit?, isActive? }` | `coupons:create` |
+| `PATCH /coupons/:id` | Any of the same; `null` removes an optional one | `coupons:update`. A used coupon can't change its code |
+| `DELETE /coupons/:id` | — | `coupons:delete`. Only if never used (409 otherwise: switch it off) |
+
+Codes are 3-30 letters, digits and hyphens, stored uppercase. `percent` is 1-100 with an optional taka cap (`maxDiscount`); `fixed` is taka. Dates are Dhaka days, both inclusive. `perCustomerLimit` defaults to 1, `usageLimit` (all customers) to unlimited. The discount comes off the item subtotal, never delivery, and never exceeds it; free delivery is judged on the subtotal after the discount. The use is counted in the order's transaction (the last use can't go to two orders), and a cancelled order gives it back. Orders keep a copy of the coupon (`coupon: { code, type, value }`). New permissions `coupons:*` are in the admin role's defaults (`coupons:read` for support); existing admins other than the super admin need them granted.
 
 ### Reports and stock history (`/api/admin`)
 

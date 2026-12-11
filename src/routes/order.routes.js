@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import * as order from '../controllers/order.controller.js';
+import * as coupon from '../controllers/coupon.controller.js';
 import { authenticate } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import { myOrdersQuerySchema, placeOrderSchema } from '../validators/order.validator.js';
+import { checkCouponSchema } from '../validators/coupon.validator.js';
 
 // The customer's orders. Mounted at /api/orders. Staff routes are under /api/admin/orders.
 const router = Router();
@@ -13,6 +15,8 @@ router.get('/checkout-options', order.checkoutOptions);
 router.use(authenticate);
 
 router.get('/', validate({ query: myOrdersQuerySchema }), order.listMine);
+// What a coupon code would take off the cart (checked again when the order is placed).
+router.post('/coupon', validate({ body: checkCouponSchema }), coupon.check);
 // Places the customer's cart as an order (cash on delivery).
 router.post('/', validate({ body: placeOrderSchema }), order.place);
 router.get('/:number', order.getMine);

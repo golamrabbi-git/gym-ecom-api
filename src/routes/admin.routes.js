@@ -6,6 +6,7 @@ import * as product from '../controllers/product.controller.js';
 import * as order from '../controllers/order.controller.js';
 import * as settings from '../controllers/settings.controller.js';
 import * as report from '../controllers/report.controller.js';
+import * as coupon from '../controllers/coupon.controller.js';
 import { authenticateAdmin, requirePermission as can } from '../middlewares/adminAuth.js';
 import { adminAuthLimiter, uploadLimiter } from '../middlewares/rateLimit.js';
 import { FILE_TYPES, IMAGE_TYPES, uploadSingle } from '../middlewares/upload.js';
@@ -37,6 +38,7 @@ import {
 import { adminOrderListQuerySchema, updateOrderSchema } from '../validators/order.validator.js';
 import { updateDeliverySchema } from '../validators/settings.validator.js';
 import { stockMovementQuerySchema } from '../validators/stock.validator.js';
+import { couponListQuerySchema, createCouponSchema, updateCouponSchema } from '../validators/coupon.validator.js';
 
 const router = Router();
 
@@ -102,6 +104,13 @@ router.delete('/products/:id/images/:index', can('products:update'), product.rem
 router.get('/orders', can('orders:read'), validate({ query: adminOrderListQuerySchema }), order.list);
 router.get('/orders/:number', can('orders:read'), order.get);
 router.patch('/orders/:number', can('orders:update'), validate({ body: updateOrderSchema }), order.update);
+
+// Coupons. Used coupons can't be deleted or change code, only be switched off.
+router.get('/coupons', can('coupons:read'), validate({ query: couponListQuerySchema }), coupon.list);
+router.get('/coupons/:id', can('coupons:read'), coupon.get);
+router.post('/coupons', can('coupons:create'), validate({ body: createCouponSchema }), coupon.create);
+router.patch('/coupons/:id', can('coupons:update'), validate({ body: updateCouponSchema }), coupon.update);
+router.delete('/coupons/:id', can('coupons:delete'), coupon.remove);
 
 // Reports for the dashboard, and the stock history (every change to a variant's stock).
 router.get('/reports/sales', can('orders:read'), report.sales);

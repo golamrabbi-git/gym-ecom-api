@@ -124,6 +124,7 @@ Each page and action appears only when the admin has the permission for it. The 
 | Page | What staff can do |
 | --- | --- |
 | Dashboard | Revenue, orders, average order, items sold and cash collected for today, 7 days and 30 days; open orders by status; revenue per day for 30 days (chart or table); best sellers; low stock; user and admin counts; their own permissions |
+| Coupons | Create percentage (with optional cap) or fixed-amount codes with a minimum order, start and end dates, total and per-customer limits; switch on or off; see how often each was used. Used coupons can't be deleted or change code |
 | Stock history | Every stock change with reason, order number, who made it and the stock after; search by SKU, product or order; filter by reason and dates. The product editor shows each product's recent changes |
 | Products | Search by title, slug or SKU; filter by status, category, brand; activate, deactivate, feature, delete |
 | Product editor | Edit details, key features, the variants table, status, featured, brand, category; upload, reorder, caption and delete images |
@@ -207,6 +208,15 @@ Staff move an order left to right. Cancelling is possible up to processing; once
 
 **Staff:** list orders with search (order number, phone, name) and filters (status, payment status, payment method, date range); view an order; change its status; add notes; record the tracking number. Permissions: `orders:read`, `orders:update`.
 
+## Coupons (Built)
+
+- Customers type a code at checkout and see the discount before placing the order. It is checked again when the order is placed.
+- A coupon takes a percentage (optionally capped in taka) or a fixed amount off the item subtotal, never off delivery, and never more than the subtotal.
+- Rules: minimum order, start and end dates (Dhaka days), uses across all customers, uses per customer (default once).
+- The reason a code can't be used is shown: not valid, not started, expired, fully used, minimum not met, already used.
+- The order keeps a copy of the coupon. Cancelling the order gives the use back; a returned order keeps it.
+- Free delivery is judged on the subtotal after the discount.
+
 ## Payments (Planned, v1)
 
 Version 1 offers cash on delivery first, then SSLCOMMERZ for online payment. An order is marked paid only after the API confirms it with the payment provider, never from the customer's browser alone.
@@ -259,7 +269,6 @@ These follow once customers can order and pay. Phase 2 is ordered by value to th
 
 | Phase | Feature | Requirement summary |
 | --- | --- | --- |
-| 2 | Coupons | Percentage or fixed amount; minimum order; start and end dates; total and per-customer usage limits |
 | 2 | Courier integration | Book parcels and read tracking from Pathao, Steadfast or RedX |
 | 2 | Invoices | A PDF invoice per order for the customer and for packing |
 | 3 | Reviews and ratings | Only from customers whose order was delivered; shown after staff approve them |

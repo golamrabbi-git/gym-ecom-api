@@ -94,6 +94,12 @@ const orderSchema = new mongoose.Schema(
     subtotal: { type: Number, required: true, min: 0 },
     deliveryCharge: { type: Number, required: true, min: 0 },
     discount: { type: Number, default: 0, min: 0 },
+    // The coupon behind `discount`, copied as it was when the order was placed.
+    coupon: {
+      code: { type: String },
+      type: { type: String },
+      value: { type: Number },
+    },
     total: { type: Number, required: true, min: 0 },
     trackingNumber: { type: String, trim: true, maxlength: 80 },
     // True once the stock of a cancelled or returned order has been put back, so it never happens twice.
@@ -109,5 +115,6 @@ orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ createdAt: -1 });
 orderSchema.index({ 'customer.phone': 1 });
 orderSchema.index({ 'address.phone': 1 });
+orderSchema.index({ 'coupon.code': 1, user: 1 });
 
 export default mongoose.model('Order', orderSchema);

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { addressIdSchema, addressSchema } from './address.validator.js';
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../models/order.model.js';
 import { atLeastOne, enumSchema, paginationShape } from './common.js';
+import { couponCodeSchema } from './coupon.validator.js';
 
 const text = (field, min, max) => {
   const message = min ? `${field} is required (${min}-${max} characters)` : `${field} can be at most ${max} characters`;
@@ -18,6 +19,7 @@ export const placeOrderSchema = z
     saveAddress: z.boolean({ error: 'saveAddress must be true or false' }).default(false),
     paymentMethod: enumSchema(PAYMENT_METHODS, 'paymentMethod').default('cod'),
     expectedTotal: z.number({ error: 'expectedTotal must be a whole number' }).int().min(0).optional(),
+    couponCode: couponCodeSchema.optional(),
   })
   .refine((b) => !!b.addressId !== !!b.address, { message: 'Send either addressId or address', path: ['address'] });
 

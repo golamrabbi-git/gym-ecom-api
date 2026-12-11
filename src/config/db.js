@@ -11,6 +11,7 @@ import Cart from '../models/cart.model.js';
 import Order from '../models/order.model.js';
 import Address from '../models/address.model.js';
 import StockMovement from '../models/stockMovement.model.js';
+import Coupon from '../models/coupon.model.js';
 
 export const connectDB = async () => {
   if (!config.mongoUri) {
@@ -24,7 +25,7 @@ export const connectDB = async () => {
 // Makes each collection's indexes match its schema: creates missing ones and drops ones
 // the schema no longer defines (e.g. the old required-email index on users).
 export const syncIndexes = async () => {
-  for (const Model of [User, Admin, RefreshToken, AdminRefreshToken, Category, Brand, Product, Cart, Order, Address, StockMovement]) {
+  for (const Model of [User, Admin, RefreshToken, AdminRefreshToken, Category, Brand, Product, Cart, Order, Address, StockMovement, Coupon]) {
     const dropped = await Model.syncIndexes();
     if (dropped.length) console.log(`[db] ${Model.collection.name}: dropped outdated indexes ${dropped.join(', ')}`);
   }
