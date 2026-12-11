@@ -10,6 +10,7 @@ import { MAX_ADDRESSES } from '../models/address.model.js';
 import { NEXT_PAYMENT_STATUSES, NEXT_STATUSES } from '../models/order.model.js';
 import { divisionOf, INSIDE_DHAKA_DISTRICT } from '../constants/locations.js';
 import { statusOf } from './cart.service.js';
+import * as stock from './stock.service.js';
 import AppError from '../utils/AppError.js';
 
 // Design: docs/REQUIREMENTS.md, "Orders and stock" and "Payments". Stock counts are never revealed
@@ -83,7 +84,7 @@ export const placeOrder = async (userId, { addressId, address: typed, saveAddres
       };
     });
 
-    const failed = await products.takeStock(
+    const { failed, stockAfter } = await products.takeStock(
       lines.map(({ product, variant, quantity }) => ({ product, variant, quantity })),
       session,
     );
@@ -114,6 +115,11 @@ export const placeOrder = async (userId, { addressId, address: typed, saveAddres
         total: subtotal + deliveryCharge,
         history: [{ type: 'placed', by: { kind: 'customer', id: userId, name: user.name } }],
       },
+      session,
+    );
+
+    await stock.recordOrder(
+      { items: lines, stockAfter, sign: -1, reason: 'order', orderNumber: created.number, by: { kind: 'customer', id: userId, name: user.name } },
       session,
     );
 
@@ -152,7 +158,20 @@ export const cancelMyOrder = async (userId, number) => {
       doc.history.push({ type: 'status', status: 'cancelled', by: { kind: 'customer', id: userId, name: user?.name } });
     });
     if (!changed) throw notFound();
-    if (changed.before.status !== 'cancelled') await products.returnStock(linesOf(changed.order), session);
+    if (changed.before.status !== 'cancelled') {
+      const stockAfter = await products.returnStock(linesOf(changed.order), session);
+      await stock.recordOrder(
+        {
+          items: changed.order.items,
+          stockAfter,
+          sign: 1,
+          reason: 'order_cancelled',
+          orderNumber: number,
+          by: { kind: 'customer', id: userId, name: user?.name },
+        },
+        session,
+      );
+    }
     return changed.order;
   });
   return orders.toCustomer(result);
@@ -224,7 +243,20 @@ export const updateOrder = async (number, { status, paymentStatus, trackingNumbe
       doc.history.push(...events.map((e) => ({ ...e, by })));
     });
     if (!changed) throw notFound();
-    if (putBack) await products.returnStock(linesOf(changed.order), session);
+    if (putBack) {
+      const stockAfter = await products.returnStock(linesOf(changed.order), session);
+      await stock.recordOrder(
+        {
+          items: changed.order.items,
+          stockAfter,
+          sign: 1,
+          reason: changed.order.status === 'returned' ? 'order_returned' : 'order_cancelled',
+          orderNumber: number,
+          by,
+        },
+        session,
+      );
+    }
     return changed.order;
   });
   return orders.toAdmin(result);

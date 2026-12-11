@@ -17,15 +17,15 @@ export const list = async (req, res) => res.json(await productService.listAdmin(
 export const get = async (req, res) => res.json({ product: await productService.getProduct(req.params.id) });
 
 export const create = async (req, res) => {
-  res.status(201).json({ product: await productService.createProduct(req.body) });
+  res.status(201).json({ product: await productService.createProduct(req.body, req.admin) });
 };
 
 export const update = async (req, res) => {
-  res.json({ product: await productService.updateProduct(req.params.id, req.body) });
+  res.json({ product: await productService.updateProduct(req.params.id, req.body, req.admin) });
 };
 
 export const updateVariant = async (req, res) => {
-  res.json({ product: await productService.updateVariant(req.params.id, req.params.variantId, req.body) });
+  res.json({ product: await productService.updateVariant(req.params.id, req.params.variantId, req.body, req.admin) });
 };
 
 export const remove = async (req, res) => {

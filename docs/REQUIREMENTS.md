@@ -123,7 +123,8 @@ Each page and action appears only when the admin has the permission for it. The 
 
 | Page | What staff can do |
 | --- | --- |
-| Dashboard | See user, suspended-user and admin counts, and their own permissions |
+| Dashboard | Revenue, orders, average order, items sold and cash collected for today, 7 days and 30 days; open orders by status; revenue per day for 30 days (chart or table); best sellers; low stock; user and admin counts; their own permissions |
+| Stock history | Every stock change with reason, order number, who made it and the stock after; search by SKU, product or order; filter by reason and dates. The product editor shows each product's recent changes |
 | Products | Search by title, slug or SKU; filter by status, category, brand; activate, deactivate, feature, delete |
 | Product editor | Edit details, key features, the variants table, status, featured, brand, category; upload, reorder, caption and delete images |
 | Categories | Browse the tree; create, edit, move, add subcategories, set an image, delete |
@@ -258,10 +259,7 @@ These follow once customers can order and pay. Phase 2 is ordered by value to th
 
 | Phase | Feature | Requirement summary |
 | --- | --- | --- |
-| 2 | Storefront: orders | Address, payment and placing the order at checkout; order history in the account |
 | 2 | Coupons | Percentage or fixed amount; minimum order; start and end dates; total and per-customer usage limits |
-| 2 | Sales dashboard | Sales today and this month, orders by status, best sellers, low-stock alerts |
-| 2 | Stock history | Every stock change recorded with its reason: order, cancellation, return, manual edit, and who made it |
 | 2 | Courier integration | Book parcels and read tracking from Pathao, Steadfast or RedX |
 | 2 | Invoices | A PDF invoice per order for the customer and for packing |
 | 3 | Reviews and ratings | Only from customers whose order was delivered; shown after staff approve them |

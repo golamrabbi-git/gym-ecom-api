@@ -24,7 +24,7 @@ export const placeOrderSchema = z
 export const myOrdersQuerySchema = z.object({ page: paginationShape.page, limit: paginationShape.limit });
 
 // A day written as YYYY-MM-DD. `to` is inclusive, so it becomes the start of the next day.
-const day = (field, nextDay) =>
+export const day = (field, nextDay) =>
   z
     .string()
     .optional()

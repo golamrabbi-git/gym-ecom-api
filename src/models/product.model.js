@@ -48,7 +48,9 @@ const productSchema = new mongoose.Schema(
     status: { type: String, enum: PRODUCT_STATUSES, default: 'inactive' },
     isFeatured: { type: Boolean, default: false },
   },
-  { timestamps: true },
+  // Version check on every save. Stock changes from orders bump the version too, so a staff edit
+  // never saves over stock an order took a moment earlier (product.store.js retries instead).
+  { timestamps: true, optimisticConcurrency: true },
 );
 
 // Keep derived fields in step with the variants. Order = first appearance in the admin's variant list.

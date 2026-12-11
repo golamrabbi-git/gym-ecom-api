@@ -7,6 +7,7 @@ import { MAX_IMAGES } from '../models/product.model.js';
 import AppError from '../utils/AppError.js';
 import { slugify, uniqueSlug } from '../utils/slug.js';
 import { categoryTreeIds } from './category.service.js';
+import * as stock from './stock.service.js';
 
 const notFound = () => new AppError(404, 'Product not found');
 
@@ -32,8 +33,16 @@ const assertSellable = (doc) => {
   }
 };
 
+/**
+ * The stock to save for an existing variant. Without `stockWas` the value is taken as sent. With it,
+ * the staff change (stock - stockWas) is applied to the current stock, so units an order took
+ * after the editor was opened stay taken. Never below 0.
+ */
+const resolveStock = ({ stock, stockWas }, current) =>
+  stockWas === undefined || current === undefined ? stock : Math.max(0, current + stock - stockWas);
+
 // Validated variant input -> subdocument data. null compareAtPrice means "none".
-const variantData = ({ id, compareAtPrice, ...rest }) => ({
+const variantData = ({ id, compareAtPrice, stockWas: _was, ...rest }) => ({
   ...(id && { _id: id }),
   ...rest,
   ...(compareAtPrice != null && { compareAtPrice }),
@@ -87,23 +96,37 @@ export const listAdmin = (query) => products.listAdmin(query);
 
 export const getProduct = loadProduct;
 
-export const createProduct = async ({ title, slug, brand, category, variants, ...rest }) => {
+/** Who made a staff change, for the stock history. */
+const staff = (admin) => ({ kind: 'admin', id: admin?.id, name: admin?.name });
+
+export const createProduct = async ({ title, slug, brand, category, variants, ...rest }, admin) => {
   await Promise.all([assertBrandExists(brand), assertCategoryExists(category)]);
   if (slug && (await products.slugExists(slug))) throw new AppError(409, 'A product with this slug already exists');
   const status = rest.status ?? 'inactive';
   const data = variants.map(({ id: _ignored, ...v }) => variantData(v));
   assertSellable({ status, variants: data });
-  return products.create({ ...rest, title, slug: slug ?? (await freeSlug(title)), brand, category, status, variants: data });
+  const created = await products.create({ ...rest, title, slug: slug ?? (await freeSlug(title)), brand, category, status, variants: data });
+  await stock.recordEdit({
+    productId: created.id,
+    title: created.title,
+    before: new Map(),
+    after: new Map(created.variants.map((v) => [v.id, v])),
+    by: staff(admin),
+    note: 'New product',
+  });
+  return created;
 };
 
-export const updateProduct = async (id, { variants, description, ...fields }) => {
+export const updateProduct = async (id, { variants, description, ...fields }, admin) => {
   if (fields.brand) await assertBrandExists(fields.brand);
   if (fields.category) await assertCategoryExists(fields.category);
   if (fields.slug && (await products.slugExists(fields.slug, id))) {
     throw new AppError(409, 'A product with this slug already exists');
   }
 
+  let before; // the variants as loaded (re-taken if the save is retried)
   const updated = await products.modify(id, (doc) => {
+    before = stock.snapshotVariants(doc.variants);
     doc.set(fields);
     if (description !== undefined) doc.description = description ?? undefined;
     if (variants) {
@@ -111,20 +134,31 @@ export const updateProduct = async (id, { variants, description, ...fields }) =>
       const known = new Set(doc.variants.map((v) => v._id.toString()));
       const unknown = variants.find((v) => v.id && !known.has(v.id));
       if (unknown) throw new AppError(400, `Variant ${unknown.id} does not belong to this product`);
-      doc.variants = variants.map(variantData);
+      doc.variants = variants.map((v) => variantData({ ...v, stock: resolveStock(v, v.id ? before.get(v.id)?.stock : undefined) }));
     }
     assertSellable(doc);
   });
   if (!updated) throw notFound();
+  if (variants) {
+    await stock.recordEdit({
+      productId: id,
+      title: updated.title,
+      before,
+      after: new Map(updated.variants.map((v) => [v.id, v])),
+      by: staff(admin),
+    });
+  }
   return updated;
 };
 
-export const updateVariant = async (id, variantId, fields) => {
+export const updateVariant = async (id, variantId, fields, admin) => {
+  let before;
   const updated = await products.modify(id, (doc) => {
+    before = stock.snapshotVariants(doc.variants);
     const variant = doc.variants.id(variantId);
     if (!variant) throw new AppError(404, 'Variant not found');
     if (fields.price !== undefined) variant.price = fields.price;
-    if (fields.stock !== undefined) variant.stock = fields.stock;
+    if (fields.stock !== undefined) variant.stock = resolveStock(fields, variant.stock);
     if (fields.isActive !== undefined) variant.isActive = fields.isActive;
     if (fields.compareAtPrice !== undefined) variant.compareAtPrice = fields.compareAtPrice ?? undefined;
     if (variant.compareAtPrice != null && variant.compareAtPrice <= variant.price) {
@@ -133,6 +167,15 @@ export const updateVariant = async (id, variantId, fields) => {
     assertSellable(doc);
   });
   if (!updated) throw notFound();
+  if (fields.stock !== undefined) {
+    await stock.recordEdit({
+      productId: id,
+      title: updated.title,
+      before,
+      after: new Map(updated.variants.map((v) => [v.id, v])),
+      by: staff(admin),
+    });
+  }
   return updated;
 };
 

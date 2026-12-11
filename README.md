@@ -120,7 +120,7 @@ Gym supplements, stored in the `products` collection. Each product has a brand, 
 | `description` | Optional, max 5000 characters |
 | `keyFeatures` | Up to 10 short texts (also used for nutrition facts) |
 | `images` | Up to 8 `{ url, alt }`, first = main image. Set only through the image endpoints |
-| `variants[]` | `{ id, sku, weight, flavour, price, compareAtPrice, stock, isActive }`. `sku` is unique across all products (stored uppercase). Weight + flavour is unique within the product. Flavour is free text. Prices are whole taka (BDT) |
+| `variants[]` | `{ id, sku, weight, flavour, price, compareAtPrice, stock, isActive }`. On update, an existing variant may also send `stockWas` (the stock the editor loaded): the change `stock - stockWas` is then applied to the current stock, so units an order took meanwhile stay taken. `sku` is unique across all products (stored uppercase). Weight + flavour is unique within the product. Flavour is free text. Prices are whole taka (BDT) |
 | `options` | `{ weights, flavours }`, derived from the variants on every save (never sent) |
 | `inStock` | Derived: any active variant with stock > 0 |
 | `status` | `active` or `inactive` (default). Only active products appear on the storefront. An active product needs at least one active variant |
@@ -144,7 +144,7 @@ Admin, at `/api/admin/products`:
 | `GET /:id` | (none) | `products:read` |
 | `POST /` | `{ title, brand, category, variants, slug?, description?, keyFeatures?, status?, isFeatured? }` → 201 | `products:create` |
 | `PATCH /:id` | Any of the above. `variants` replaces the whole list: send a variant's `id` to keep it | `products:update` |
-| `PATCH /:id/variants/:variantId` | Any of `{ price, compareAtPrice, stock, isActive }` (quick edit) | `products:update` |
+| `PATCH /:id/variants/:variantId` | Any of `{ price, compareAtPrice, stock, stockWas, isActive }` (quick edit) | `products:update` |
 | `DELETE /:id` | 204, also deletes its image files | `products:delete` |
 | `POST /:id/images` | multipart, file in `image` (JPG/PNG/WebP, max 5 MB) + optional `alt`; appended (max 8) | `products:update` |
 | `PATCH /:id/images` | `{ images: [{ url, alt }] }`: reorder or change alt text; must list exactly the current images | `products:update` |
@@ -213,6 +213,16 @@ The customer's saved delivery addresses (customer access token required). Up to 
 | `PATCH /settings/delivery` | Any of `{ insideDhaka, outsideDhaka, freeOver }` (whole taka, 0–1,000,000; `freeOver: 0` = off) | `settings:update`. Applies to orders placed afterwards |
 
 New permissions `settings:read` and `settings:update` are in the admin role's defaults; existing admins (other than the super admin) need them granted.
+
+### Reports and stock history (`/api/admin`)
+
+| Method & path | Query | Permission |
+| --- | --- | --- |
+| `GET /reports/sales` | — | `orders:read`. `{ timezone, today, last7Days, last30Days, daily, bestSellers, openOrders }`. Each period has `orders`, `revenue`, `itemsSold`, `averageOrder` (cancelled and returned orders excluded), `collected` (paid) and `cancelled`. `daily` is 30 Dhaka days, oldest first, zeros included. `bestSellers`: top 5 products by units in 30 days |
+| `GET /reports/stock` | — | `products:read`. Active variants of active products with 5 or fewer left, lowest first (up to 10), plus `lowCount` and `outCount` |
+| `GET /stock-movements` | `page, limit, q` (SKU, title or order number), `product, variant, reason, from, to` (Dhaka days, `to` inclusive) | `products:read`. Paginated, newest first |
+
+Every change to a variant's stock is saved in `stockmovements` with `change` (+/-), `stockAfter`, `reason` (`order`, `order_cancelled`, `order_returned`, `adjustment`, `variant_removed`), the order number, who made it, and a copy of the product title, SKU, weight and flavour. Orders write their rows in the same transaction as the stock change. Rows are never edited.
 
 ### File storage (Cloudflare R2)
 

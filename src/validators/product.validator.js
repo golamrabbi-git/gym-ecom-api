@@ -67,6 +67,9 @@ const variantSchema = z
     price: priceSchema('Price'),
     compareAtPrice: priceSchema('compareAtPrice').nullable().optional(),
     stock: stockSchema.default(0),
+    // The stock the editor showed when it was opened. With it, the change (stock - stockWas) is applied
+    // to the current stock, so units an order took meanwhile are never put back by a save.
+    stockWas: stockSchema.optional(),
     isActive: z.boolean({ error: 'isActive must be true or false' }).default(true),
   })
   .refine(compareAtAbovePrice, { path: ['compareAtPrice'], message: COMPARE_AT_MESSAGE });
@@ -129,6 +132,7 @@ export const updateVariantSchema = z
     price: priceSchema('Price').optional(),
     compareAtPrice: priceSchema('compareAtPrice').nullable().optional(), // null removes it
     stock: stockSchema.optional(),
+    stockWas: stockSchema.optional(), // see variantSchema
     isActive: z.boolean({ error: 'isActive must be true or false' }).optional(),
   })
   .refine(atLeastOne(VARIANT_FIELDS), { message: `Provide at least one of: ${VARIANT_FIELDS.join(', ')}` });

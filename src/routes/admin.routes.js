@@ -5,6 +5,7 @@ import * as brand from '../controllers/brand.controller.js';
 import * as product from '../controllers/product.controller.js';
 import * as order from '../controllers/order.controller.js';
 import * as settings from '../controllers/settings.controller.js';
+import * as report from '../controllers/report.controller.js';
 import { authenticateAdmin, requirePermission as can } from '../middlewares/adminAuth.js';
 import { adminAuthLimiter, uploadLimiter } from '../middlewares/rateLimit.js';
 import { FILE_TYPES, IMAGE_TYPES, uploadSingle } from '../middlewares/upload.js';
@@ -35,6 +36,7 @@ import {
 } from '../validators/product.validator.js';
 import { adminOrderListQuerySchema, updateOrderSchema } from '../validators/order.validator.js';
 import { updateDeliverySchema } from '../validators/settings.validator.js';
+import { stockMovementQuerySchema } from '../validators/stock.validator.js';
 
 const router = Router();
 
@@ -100,6 +102,11 @@ router.delete('/products/:id/images/:index', can('products:update'), product.rem
 router.get('/orders', can('orders:read'), validate({ query: adminOrderListQuerySchema }), order.list);
 router.get('/orders/:number', can('orders:read'), order.get);
 router.patch('/orders/:number', can('orders:update'), validate({ body: updateOrderSchema }), order.update);
+
+// Reports for the dashboard, and the stock history (every change to a variant's stock).
+router.get('/reports/sales', can('orders:read'), report.sales);
+router.get('/reports/stock', can('products:read'), report.stockLevels);
+router.get('/stock-movements', can('products:read'), validate({ query: stockMovementQuerySchema }), report.stockMovements);
 
 // Store settings. Delivery rates apply to orders placed after the change.
 router.get('/settings', can('settings:read'), settings.get);

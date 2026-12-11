@@ -166,39 +166,57 @@ const refreshInStock = (productIds, session) =>
   );
 
 /**
+ * Changes one variant's stock by `delta` with $inc (never a read-then-write), only if `guard`
+ * extra conditions hold. Bumps the product's version so a staff edit saved at the same moment
+ * retries on fresh data instead of overwriting it. Returns the stock after, or null if nothing matched.
+ */
+const incStock = async (product, variant, delta, session, guard = {}) => {
+  const doc = await Product.findOneAndUpdate(
+    { _id: product, variants: { $elemMatch: { _id: variant, ...guard.variant } }, ...guard.product },
+    { $inc: { 'variants.$[v].stock': delta, __v: 1 } },
+    {
+      arrayFilters: [{ 'v._id': new ObjectId(variant) }],
+      projection: { variants: { $elemMatch: { _id: new ObjectId(variant) } } },
+      returnDocument: 'after',
+      session,
+    },
+  ).lean();
+  return doc ? doc.variants[0].stock : null;
+};
+
+/**
  * Takes stock for an order: `lines` is [{ product, variant, quantity }]. Each variant loses its
- * quantity only if it is still active, its product is active and enough is left. Returns the
- * variant ids that could not be taken. Run it in a transaction and abort if any failed, so
- * either every line is taken or none is.
+ * quantity only if it is still active, its product is active and enough is left. Returns
+ * `{ failed, stockAfter }`: the variant ids that could not be taken, and variantId -> stock after.
+ * Run it in a transaction and abort if any failed, so either every line is taken or none is.
  */
 export const takeStock = async (lines, session) => {
   const failed = [];
+  const stockAfter = new Map();
   for (const { product, variant, quantity } of lines) {
-    const { modifiedCount } = await Product.updateOne(
-      {
-        _id: product,
-        status: 'active',
-        variants: { $elemMatch: { _id: variant, isActive: true, stock: { $gte: quantity } } },
-      },
-      { $inc: { 'variants.$[v].stock': -quantity } },
-      { arrayFilters: [{ 'v._id': new ObjectId(variant) }], session },
-    );
-    if (!modifiedCount) failed.push(variant);
+    const after = await incStock(product, variant, -quantity, session, {
+      product: { status: 'active' },
+      variant: { isActive: true, stock: { $gte: quantity } },
+    });
+    if (after === null) failed.push(variant);
+    else stockAfter.set(variant, after);
   }
   if (lines.length && !failed.length) await refreshInStock(lines.map((l) => l.product), session);
-  return failed;
+  return { failed, stockAfter };
 };
 
-/** Puts stock back (cancelled or returned order). Variants deleted since are skipped. */
+/**
+ * Puts stock back (cancelled or returned order). Variants deleted since are skipped.
+ * Returns variantId -> stock after, for the variants that still exist.
+ */
 export const returnStock = async (lines, session) => {
+  const stockAfter = new Map();
   for (const { product, variant, quantity } of lines) {
-    await Product.updateOne(
-      { _id: product, 'variants._id': variant },
-      { $inc: { 'variants.$[v].stock': quantity } },
-      { arrayFilters: [{ 'v._id': new ObjectId(variant) }], session },
-    );
+    const after = await incStock(product, variant, quantity, session);
+    if (after !== null) stockAfter.set(variant, after);
   }
   if (lines.length) await refreshInStock(lines.map((l) => l.product), session);
+  return stockAfter;
 };
 
 export const findById = async (id) => {
@@ -227,15 +245,20 @@ export const create = async (fields) => {
  */
 export const modify = async (id, change) => {
   if (!isValidId(id)) return null;
-  const doc = await Product.findById(id);
-  if (!doc) return null;
-  await change(doc);
-  try {
-    await doc.save();
-  } catch (err) {
-    return rethrowDuplicate(err);
+  for (let attempt = 1; ; attempt += 1) {
+    const doc = await Product.findById(id);
+    if (!doc) return null;
+    await change(doc);
+    try {
+      await doc.save();
+      return findById(id);
+    } catch (err) {
+      // An order changed the stock between loading and saving: redo the change on fresh data.
+      if (err instanceof mongoose.Error.VersionError && attempt < 3) continue;
+      if (err instanceof mongoose.Error.VersionError) throw new AppError(409, 'The product changed while saving. Please try again.');
+      return rethrowDuplicate(err);
+    }
   }
-  return findById(id);
 };
 
 export const remove = async (id) => {
