@@ -51,6 +51,9 @@ export default {
     refreshExpiresIn: process.env.ADMIN_JWT_REFRESH_EXPIRES_IN || '1d',
   },
   superAdmin,
+  // How many proxies sit in front of the API (e.g. 2 for Vercel rewrite -> Render). Lets req.ip,
+  // and so the rate limits, see the visitor's address instead of the proxy's. 0 = none (local).
+  trustProxy: Math.max(0, Number.parseInt(process.env.TRUST_PROXY ?? '0', 10) || 0),
   // Browser origins allowed to call the API with credentials (cookies). Comma-separated.
   corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174')
     .split(',')

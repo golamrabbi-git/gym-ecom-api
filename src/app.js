@@ -9,6 +9,8 @@ import { notFound, errorHandler } from './middlewares/error.js';
 
 const app = express();
 
+if (config.trustProxy > 0) app.set('trust proxy', config.trustProxy);
+
 app.use(helmet());
 // Only listed origins may call the API from a browser with cookies (credentials).
 // Requests without an Origin header (Postman, curl, servers) are unaffected.

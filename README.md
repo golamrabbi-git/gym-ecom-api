@@ -259,6 +259,22 @@ router.get('/orders', authenticate, handler);
 router.post('/admin/products', authenticateAdmin, requirePermission('products:create'), handler);
 ```
 
+## Deploying (free setup)
+
+The API runs on Render; the storefront and admin panel run on Vercel and forward `/api/*` to it
+(see `vercel.json` in each frontend), so browsers only ever talk to one site and the strict
+login cookies keep working without a custom domain.
+
+1. Render: new **Web Service** from this repo, Free plan. Build `yarn install --frozen-lockfile`, start `yarn start`.
+   Environment: `NODE_ENV=production`, `TRUST_PROXY=2`, new `JWT_*` secrets, `MONGODB_URI`,
+   `SUPER_ADMIN_*` (strong password), `R2_*`, `STORE_NAME`. Leave `PORT` and `CORS_ORIGINS` unset.
+2. MongoDB Atlas: Network Access must allow Render (free plan has no fixed IP, so `0.0.0.0/0`).
+3. If the service URL is not `https://gym-ecom-api.onrender.com`, change it in both frontends' `vercel.json`.
+4. Optional: an uptime monitor on `/api/health` every 10 minutes stops the free instance from sleeping.
+
+With a custom domain later (`api.`, `admin.` and the store on one domain) the frontends can call the
+API directly: set `VITE_API_URL` and `CORS_ORIGINS`, and set `TRUST_PROXY=1`.
+
 ## Structure
 
 ```
