@@ -124,6 +124,7 @@ Each page and action appears only when the admin has the permission for it. The 
 | Page | What staff can do |
 | --- | --- |
 | Dashboard | Revenue, orders, average order, items sold and cash collected for today, 7 days and 30 days; open orders by status; revenue per day for 30 days (chart or table); best sellers; low stock; user and admin counts; their own permissions |
+| Store settings | Delivery charges; the store details printed on invoices |
 | Coupons | Create percentage (with optional cap) or fixed-amount codes with a minimum order, start and end dates, total and per-customer limits; switch on or off; see how often each was used. Used coupons can't be deleted or change code |
 | Stock history | Every stock change with reason, order number, who made it and the stock after; search by SKU, product or order; filter by reason and dates. The product editor shows each product's recent changes |
 | Products | Search by title, slug or SKU; filter by status, category, brand; activate, deactivate, feature, delete |
@@ -217,6 +218,14 @@ Staff move an order left to right. Cancelling is possible up to processing; once
 - The order keeps a copy of the coupon. Cancelling the order gives the use back; a returned order keeps it.
 - Free delivery is judged on the subtotal after the discount.
 
+## Invoices (Built)
+
+- Every order has a PDF invoice: store details, order number and date, status, payment, who it's billed to and where it goes, the items with unit prices, subtotal, delivery, discount (with the coupon code) and total. An unpaid cash on delivery order says "Total to pay on delivery"; a paid one is marked PAID. Cancelled and returned orders carry a large stamp.
+- Customers download the invoice of their own orders from the order page. Staff open the invoice or the packing slip from the order page in the admin panel, ready to print.
+- The packing slip lists the delivery address and courier note, each item with SKU, quantity and a tick box, and what the courier collects. It shows no prices per line.
+- Staff set the store name, address, phone, email and a note printed under the totals (for example the return policy) in Store settings.
+- PDFs use the built-in PDF fonts, which cover English text only: taka is written "Tk", and Bangla text in an address would not print correctly.
+
 ## Payments (Planned, v1)
 
 Version 1 offers cash on delivery first, then SSLCOMMERZ for online payment. An order is marked paid only after the API confirms it with the payment provider, never from the customer's browser alone.
@@ -270,7 +279,6 @@ These follow once customers can order and pay. Phase 2 is ordered by value to th
 | Phase | Feature | Requirement summary |
 | --- | --- | --- |
 | 2 | Courier integration | Book parcels and read tracking from Pathao, Steadfast or RedX |
-| 2 | Invoices | A PDF invoice per order for the customer and for packing |
 | 3 | Reviews and ratings | Only from customers whose order was delivered; shown after staff approve them |
 | 3 | Wishlist | Customers save products to buy later |
 | 3 | Back-in-stock alerts | Customers ask to be told by SMS when an out-of-stock variant returns |

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as order from '../controllers/order.controller.js';
 import * as coupon from '../controllers/coupon.controller.js';
+import * as invoice from '../controllers/invoice.controller.js';
 import { authenticate } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import { myOrdersQuerySchema, placeOrderSchema } from '../validators/order.validator.js';
@@ -21,5 +22,7 @@ router.post('/coupon', validate({ body: checkCouponSchema }), coupon.check);
 router.post('/', validate({ body: placeOrderSchema }), order.place);
 router.get('/:number', order.getMine);
 router.post('/:number/cancel', order.cancelMine);
+// The order's invoice as a PDF (?download=1 to save it).
+router.get('/:number/invoice', invoice.mine);
 
 export default router;

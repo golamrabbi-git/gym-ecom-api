@@ -7,6 +7,7 @@ import * as order from '../controllers/order.controller.js';
 import * as settings from '../controllers/settings.controller.js';
 import * as report from '../controllers/report.controller.js';
 import * as coupon from '../controllers/coupon.controller.js';
+import * as invoice from '../controllers/invoice.controller.js';
 import { authenticateAdmin, requirePermission as can } from '../middlewares/adminAuth.js';
 import { adminAuthLimiter, uploadLimiter } from '../middlewares/rateLimit.js';
 import { FILE_TYPES, IMAGE_TYPES, uploadSingle } from '../middlewares/upload.js';
@@ -36,7 +37,7 @@ import {
   updateVariantSchema,
 } from '../validators/product.validator.js';
 import { adminOrderListQuerySchema, updateOrderSchema } from '../validators/order.validator.js';
-import { updateDeliverySchema } from '../validators/settings.validator.js';
+import { updateDeliverySchema, updateProfileSchema } from '../validators/settings.validator.js';
 import { stockMovementQuerySchema } from '../validators/stock.validator.js';
 import { couponListQuerySchema, createCouponSchema, updateCouponSchema } from '../validators/coupon.validator.js';
 
@@ -103,6 +104,9 @@ router.delete('/products/:id/images/:index', can('products:update'), product.rem
 // Orders, by number (e.g. GE-2026-000123). PATCH changes status, payment status, tracking number and/or adds a note.
 router.get('/orders', can('orders:read'), validate({ query: adminOrderListQuerySchema }), order.list);
 router.get('/orders/:number', can('orders:read'), order.get);
+// PDFs: the invoice, and the packing slip (what to pack and what the courier collects).
+router.get('/orders/:number/invoice', can('orders:read'), invoice.staffInvoice);
+router.get('/orders/:number/packing-slip', can('orders:read'), invoice.packingSlip);
 router.patch('/orders/:number', can('orders:update'), validate({ body: updateOrderSchema }), order.update);
 
 // Coupons. Used coupons can't be deleted or change code, only be switched off.
@@ -120,6 +124,8 @@ router.get('/stock-movements', can('products:read'), validate({ query: stockMove
 // Store settings. Delivery rates apply to orders placed after the change.
 router.get('/settings', can('settings:read'), settings.get);
 router.patch('/settings/delivery', can('settings:update'), validate({ body: updateDeliverySchema }), settings.updateDelivery);
+// Store name, address and contacts, printed on invoices.
+router.patch('/settings/profile', can('settings:update'), validate({ body: updateProfileSchema }), settings.updateProfile);
 
 // multipart/form-data, field "file": JPG, PNG, WebP, GIF or PDF up to 10 MB
 router.post('/files', can('files:upload'), uploadLimiter, uploadSingle('file', { maxMB: 10, types: FILE_TYPES }), admin.uploadFile);

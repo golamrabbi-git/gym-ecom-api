@@ -179,6 +179,7 @@ The logged-in customer's orders (customer access token required, except `GET /ch
 | `POST /` | `{ addressId }` or `{ address: { name, phone, district, area, street, note? }, saveAddress? }`, plus `expectedTotal?`, `couponCode?`, `paymentMethod?: 'cod'` | Places the cart as an order (201 `{ order }`). In one transaction: re-checks every line, takes the stock, creates the order (with a copy of the address), saves a typed address to the address book if asked, empties the cart. 409 with detail `cart_changed` if the cart changed or an item sold out, `total_changed` if `expectedTotal` no longer matches (delivery rates or discount changed), detail `couponCode` if the coupon no longer applies; 404 `addressId` for an unknown address; 400 if the cart is empty |
 | `GET /` | `page`, `limit` | The customer's orders, newest first |
 | `GET /:number` | — | One order, e.g. `GE-2026-000001` |
+| `GET /:number/invoice` | `?download=1` saves instead of showing | The order's invoice as a PDF (own orders only, 404 otherwise) |
 | `POST /coupon` | `{ code }` | What a coupon takes off the current cart: `{ coupon: { code, description, type, value, maxDiscount, minSubtotal }, discount, subtotal }`. 400 with detail `couponCode` and the reason (not valid, not started, expired, fully used, minimum not met, already used) |
 | `POST /:number/cancel` | — | Only while pending; the stock goes back. Repeating it is harmless |
 
@@ -190,6 +191,8 @@ The customer's order has a `timeline` of the statuses reached; staff notes and n
 | --- | --- | --- |
 | `GET /orders` | `page`, `limit`, `q` (number, name or phone), `status`, `paymentStatus`, `from`, `to` (YYYY-MM-DD, Dhaka time, `to` inclusive) | `orders:read`. Also returns `statusCounts` per status for the other filters |
 | `GET /orders/:number` | — | `orders:read`. Includes `history` (who, when, notes) and `nextStatuses` / `nextPaymentStatuses` |
+| `GET /orders/:number/invoice` | — | `orders:read`. The invoice PDF (`?download=1` to save) |
+| `GET /orders/:number/packing-slip` | — | `orders:read`. Packing slip PDF: delivery address and note, items with SKU and a tick box, what the courier collects; no prices per line |
 | `PATCH /orders/:number` | Any of `{ status, paymentStatus, trackingNumber, note, restock }` | `orders:update`. Status moves pending → confirmed → processing → shipped → delivered → returned; cancel up to processing. Shipping needs a tracking number. Cancelling returns stock; returning does when `restock: true`. Delivering a cash on delivery order marks it paid |
 
 Delivery charges are set by staff in Store settings (below). Until someone saves them, `DELIVERY_INSIDE_DHAKA` (default 70), `DELIVERY_OUTSIDE_DHAKA` (130) and `FREE_DELIVERY_OVER` (0 = off) apply. Order numbers use `ORDER_NUMBER_PREFIX` (default `GE`) and restart each year.
@@ -210,8 +213,9 @@ The customer's saved delivery addresses (customer access token required). Up to 
 
 | Method & path | Body | Permission |
 | --- | --- | --- |
-| `GET /settings` | — | `settings:read`. `{ settings: { delivery: { insideDhaka, outsideDhaka, freeOver }, updatedAt, updatedBy } }` |
+| `GET /settings` | — | `settings:read`. `{ settings: { delivery: { insideDhaka, outsideDhaka, freeOver }, profile: { name, address, phone, email, invoiceNote }, updatedAt, updatedBy } }`. The name falls back to `STORE_NAME` until saved |
 | `PATCH /settings/delivery` | Any of `{ insideDhaka, outsideDhaka, freeOver }` (whole taka, 0–1,000,000; `freeOver: 0` = off) | `settings:update`. Applies to orders placed afterwards |
+| `PATCH /settings/profile` | Any of `{ name, address, phone, email, invoiceNote }`; `null` or `''` clears one (not the name) | `settings:update`. The store details printed on invoices and packing slips |
 
 New permissions `settings:read` and `settings:update` are in the admin role's defaults; existing admins (other than the super admin) need them granted.
 

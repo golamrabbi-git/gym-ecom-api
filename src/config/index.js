@@ -36,6 +36,8 @@ if (env === 'production' && superAdmin.password === DEFAULT_SUPER_ADMIN_PASSWORD
 
 export default {
   port: process.env.PORT || 5050,
+  // The store's name until staff set it in Store settings (printed on invoices).
+  store: { name: process.env.STORE_NAME || 'Gym Store' },
   env,
   mongoUri: process.env.MONGODB_URI,
   jwt: {
