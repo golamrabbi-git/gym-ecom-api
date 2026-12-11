@@ -13,6 +13,14 @@ const resolveSecret = (name, devFallback) => {
   return devFallback;
 };
 
+const wholeTaka = (name, fallback) => {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) throw new Error(`${name} must be a whole number of taka (0 or more)`);
+  return n;
+};
+
 const DEFAULT_SUPER_ADMIN_PASSWORD = 'secret123';
 
 const superAdmin = {
@@ -59,6 +67,16 @@ export default {
     name: 'user_rt',
     sameSite: process.env.USER_COOKIE_SAMESITE || 'strict',
     secure: env === 'production' || process.env.USER_COOKIE_SAMESITE === 'none',
+  },
+  // Orders: readable numbers like GE-2026-000123, and flat delivery rates in whole taka.
+  orders: {
+    numberPrefix: (process.env.ORDER_NUMBER_PREFIX || 'GE').toUpperCase(),
+    delivery: {
+      insideDhaka: wholeTaka('DELIVERY_INSIDE_DHAKA', 70),
+      outsideDhaka: wholeTaka('DELIVERY_OUTSIDE_DHAKA', 130),
+      // Orders with a subtotal at or above this ship free. 0 turns it off.
+      freeOver: wholeTaka('FREE_DELIVERY_OVER', 0),
+    },
   },
   r2: {
     accountId: process.env.R2_ACCOUNT_ID,

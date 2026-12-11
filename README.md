@@ -169,6 +169,31 @@ The logged-in customer's cart (customer access token required, except `POST /pre
 
 Every endpoint except merge returns `{ cart }` with `items`, `itemCount`, `subtotal`, `hasIssues` and `updatedAt`. Each line has a `status`: `ok`, `price_changed`, `insufficient_stock`, `out_of_stock` or `unavailable`; only `ok` lines are ready for checkout. Up to 10 of one variant and 50 lines per cart. Stock counts are never revealed, not even in errors. Deleting a customer deletes their cart.
 
+### Orders (`/api/orders`)
+
+The logged-in customer's orders (customer access token required, except `GET /checkout-options`). Cash on delivery only for now. Rules: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md#orders-and-stock-built-cash-on-delivery).
+
+| Method & path | Body / query | Notes |
+| --- | --- | --- |
+| `GET /checkout-options` | — | **Public.** `{ delivery: { insideDhaka, outsideDhaka, freeOver }, paymentMethods, divisions }` (division → districts) |
+| `POST /` | `{ address: { name, phone, district, area, street, note? }, paymentMethod?: 'cod' }` | Places the cart as an order (201 `{ order }`). In one transaction: re-checks every line, takes the stock, creates the order, empties the cart. 409 with detail `cart_changed` if the cart changed or an item sold out; 400 if the cart is empty |
+| `GET /` | `page`, `limit` | The customer's orders, newest first |
+| `GET /last-address` | — | `{ address }` from the latest order (null before the first), to fill in checkout |
+| `GET /:number` | — | One order, e.g. `GE-2026-000001` |
+| `POST /:number/cancel` | — | Only while pending; the stock goes back. Repeating it is harmless |
+
+The customer's order has a `timeline` of the statuses reached; staff notes and names are never shown to customers.
+
+**Staff (`/api/admin/orders`)**
+
+| Method & path | Body / query | Permission |
+| --- | --- | --- |
+| `GET /orders` | `page`, `limit`, `q` (number, name or phone), `status`, `paymentStatus`, `from`, `to` (YYYY-MM-DD, Dhaka time, `to` inclusive) | `orders:read`. Also returns `statusCounts` per status for the other filters |
+| `GET /orders/:number` | — | `orders:read`. Includes `history` (who, when, notes) and `nextStatuses` / `nextPaymentStatuses` |
+| `PATCH /orders/:number` | Any of `{ status, paymentStatus, trackingNumber, note, restock }` | `orders:update`. Status moves pending → confirmed → processing → shipped → delivered → returned; cancel up to processing. Shipping needs a tracking number. Cancelling returns stock; returning does when `restock: true`. Delivering a cash on delivery order marks it paid |
+
+Delivery charges come from `DELIVERY_INSIDE_DHAKA` (default 70), `DELIVERY_OUTSIDE_DHAKA` (130) and `FREE_DELIVERY_OVER` (0 = off); order numbers use `ORDER_NUMBER_PREFIX` (default `GE`) and restart each year.
+
 ### File storage (Cloudflare R2)
 
 Avatars and admin uploads are stored in R2 (S3-compatible) using the `R2_*` settings in `.env`, and served from `R2_PUBLIC_URL`.
@@ -197,7 +222,7 @@ src/
   routes/         # route definitions
   controllers/    # request handlers
   services/       # business logic (auth, admin, storage/R2)
-  models/         # Mongoose models (users, admins, refresh tokens, categories, brands, products, carts) + repositories
+  models/         # Mongoose models (users, admins, refresh tokens, categories, brands, products, carts, orders) + repositories
   constants/      # admin roles and permissions
   validators/     # Zod schemas (applied by middlewares/validate.js)
   middlewares/    # auth, rate limit, 404 + error handler

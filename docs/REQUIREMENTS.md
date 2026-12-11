@@ -6,13 +6,13 @@ As of 2026-12-05. Online version: https://claude.ai/artifact/BJ2vTNa7XBeLcscAPWz
 
 An online store for gym supplements in Bangladesh. Customers browse protein, creatine and other supplements by category and brand, order a specific weight and flavour, and pay by cash on delivery or online. Staff manage the catalog and orders from an admin panel.
 
-The catalog, account foundation and cart are built. Orders, payments and delivery are the next phase. Prices are whole taka (BDT).
+The catalog, account foundation, cart and ordering with cash on delivery are built. Online payment, saved addresses and notifications are next. Prices are whole taka (BDT).
 
 | Part | What it is | Status |
 | --- | --- | --- |
-| API (`gym-ecom-api`) | Express + MongoDB (Atlas), port 5050. Serves both the storefront and the admin panel | Built: accounts, catalog, cart |
-| Admin panel (`gym-ecom-admin`) | React (Vite) + shadcn/ui, port 5173 | Built: users, admins, products, categories, brands |
-| Storefront (`gym-ecom-web`) | React (Vite) + shadcn/ui, port 5174 | Built: catalog, cart, sign-in by phone, account. Checkout stops before placing the order |
+| API (`gym-ecom-api`) | Express + MongoDB (Atlas), port 5050. Serves both the storefront and the admin panel | Built: accounts, catalog, cart, orders (cash on delivery) |
+| Admin panel (`gym-ecom-admin`) | React (Vite) + shadcn/ui, port 5173 | Built: users, admins, products, categories, brands, orders |
+| Storefront (`gym-ecom-web`) | React (Vite) + shadcn/ui, port 5174 | Built: catalog, cart, sign-in by phone, account, checkout with cash on delivery, order history |
 | File storage | Cloudflare R2 for images and uploads | Built |
 
 In this document, **Built** means implemented and tested against the running API. **Planned** means a requirement for a later phase.
@@ -24,7 +24,7 @@ Customers and staff are separate account types with separate logins and tokens. 
 | Who | Signs in with | Can do |
 | --- | --- | --- |
 | Guest | Nothing | Browse the catalog and fill a cart in the browser. Signs in or signs up by phone at checkout |
-| Customer | Phone or email + password | Manage their profile, avatar and cart. Later: orders, addresses |
+| Customer | Phone or email + password | Manage their profile, avatar and cart; place, follow and cancel orders. Later: saved addresses |
 | Support (staff) | Email + password | Read users, products, categories, brands; read and update orders |
 | Admin (staff) | Email + password | Everything support can, plus manage users, the catalog and files; read admins |
 | Super admin (staff) | Email + password | Every permission. Creates admins and grants or revokes single permissions. Exactly one; can't be suspended, demoted or deleted |
@@ -149,7 +149,7 @@ The cart holds variants, not products, and is checked against the live catalog e
 - When the cart is read, each line shows the current price, and flags anything that changed: a price change, a variant now out of stock or inactive, or a product removed. Flagged lines block checkout until the customer removes or fixes them.
 - The cart shows the item subtotal. Delivery charge and discounts are added at checkout.
 
-## Orders and stock (Planned, v1)
+## Orders and stock (Built: cash on delivery)
 
 An order is a permanent record of what was bought and at what price. Placing an order takes the stock immediately, so two customers can never buy the last unit.
 
@@ -210,7 +210,7 @@ Staff move an order left to right. Cancelling is possible up to processing; once
 
 Version 1 offers cash on delivery first, then SSLCOMMERZ for online payment. An order is marked paid only after the API confirms it with the payment provider, never from the customer's browser alone.
 
-**Cash on delivery (build first)**
+**Cash on delivery (Built)**
 
 - The order is placed as pending and unpaid. Staff confirm it, usually by phone.
 - Staff mark it paid when the courier collects the cash, normally at delivery.
@@ -230,7 +230,9 @@ Version 1 offers cash on delivery first, then SSLCOMMERZ for online payment. An 
 - Refunds are done by staff in the SSLCOMMERZ merchant panel in v1, then recorded on the order with amount, date and note.
 - The SSLCOMMERZ store ID and password are server settings, with a sandbox mode for testing.
 
-## Addresses, delivery and notifications (Planned, v1)
+## Addresses, delivery and notifications (Partly built)
+
+**Built so far:** every order stores a copy of its address (recipient, phone, division, district, area, street, courier note). Checkout fills in the address from the customer's last order. Delivery charges are two flat rates (inside Dhaka district / everywhere else) plus an optional free-delivery threshold, set in the API's environment (`DELIVERY_INSIDE_DHAKA`, `DELIVERY_OUTSIDE_DHAKA`, `FREE_DELIVERY_OVER`) until there is a staff settings screen. **Still planned:** a saved address book, staff-editable rates and notifications.
 
 **Addresses**
 

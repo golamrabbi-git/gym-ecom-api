@@ -3,6 +3,7 @@ import * as admin from '../controllers/admin.controller.js';
 import * as category from '../controllers/category.controller.js';
 import * as brand from '../controllers/brand.controller.js';
 import * as product from '../controllers/product.controller.js';
+import * as order from '../controllers/order.controller.js';
 import { authenticateAdmin, requirePermission as can } from '../middlewares/adminAuth.js';
 import { adminAuthLimiter, uploadLimiter } from '../middlewares/rateLimit.js';
 import { FILE_TYPES, IMAGE_TYPES, uploadSingle } from '../middlewares/upload.js';
@@ -31,6 +32,7 @@ import {
   updateProductSchema,
   updateVariantSchema,
 } from '../validators/product.validator.js';
+import { adminOrderListQuerySchema, updateOrderSchema } from '../validators/order.validator.js';
 
 const router = Router();
 
@@ -91,6 +93,11 @@ router.patch('/products/:id/variants/:variantId', can('products:update'), valida
 router.post('/products/:id/images', can('products:update'), uploadLimiter, uploadSingle('image', { maxMB: 5, types: IMAGE_TYPES }), product.addImage);
 router.patch('/products/:id/images', can('products:update'), validate({ body: updateImagesSchema }), product.updateImages);
 router.delete('/products/:id/images/:index', can('products:update'), product.removeImage);
+
+// Orders, by number (e.g. GE-2026-000123). PATCH changes status, payment status, tracking number and/or adds a note.
+router.get('/orders', can('orders:read'), validate({ query: adminOrderListQuerySchema }), order.list);
+router.get('/orders/:number', can('orders:read'), order.get);
+router.patch('/orders/:number', can('orders:update'), validate({ body: updateOrderSchema }), order.update);
 
 // multipart/form-data, field "file": JPG, PNG, WebP, GIF or PDF up to 10 MB
 router.post('/files', can('files:upload'), uploadLimiter, uploadSingle('file', { maxMB: 10, types: FILE_TYPES }), admin.uploadFile);

@@ -22,7 +22,7 @@ const snapshotOf = ({ product, variant }) => ({
   price: variant.price,
 });
 
-const statusOf = (item, live) => {
+export const statusOf = (item, live) => {
   if (!isSellable(live)) return 'unavailable';
   if (live.variant.stock <= 0) return 'out_of_stock';
   if (item.quantity > live.variant.stock) return 'insufficient_stock';

@@ -121,11 +121,12 @@ export const countByBrand = (brandId) => Product.countDocuments({ brand: brandId
  * variantId -> { product: { id, title, slug, status, image }, variant: { id, sku, weight, flavour, price,
  * compareAtPrice, stock, isActive } }. Ids that match no variant are absent from the Map.
  */
-export const findByVariantIds = async (variantIds) => {
+export const findByVariantIds = async (variantIds, session) => {
   const ids = [...new Set(variantIds)].filter((id) => mongoose.isValidObjectId(id));
   if (!ids.length) return new Map();
   const docs = await Product.find({ 'variants._id': { $in: ids } })
     .select('title slug status images variants')
+    .session(session ?? null)
     .lean();
   const wanted = new Set(ids);
   const found = new Map();
@@ -143,6 +144,61 @@ export const findByVariantIds = async (variantIds) => {
     }
   }
   return found;
+};
+
+// inStock is derived from the variants. Stock changes below use $inc (no document save), so they
+// work it out again here, in the same session.
+const refreshInStock = (productIds, session) =>
+  Product.updateMany(
+    { _id: { $in: [...new Set(productIds)] } },
+    [
+      {
+        $set: {
+          inStock: {
+            $anyElementTrue: [
+              { $map: { input: '$variants', as: 'v', in: { $and: ['$$v.isActive', { $gt: ['$$v.stock', 0] }] } } },
+            ],
+          },
+        },
+      },
+    ],
+    { session, updatePipeline: true },
+  );
+
+/**
+ * Takes stock for an order: `lines` is [{ product, variant, quantity }]. Each variant loses its
+ * quantity only if it is still active, its product is active and enough is left. Returns the
+ * variant ids that could not be taken. Run it in a transaction and abort if any failed, so
+ * either every line is taken or none is.
+ */
+export const takeStock = async (lines, session) => {
+  const failed = [];
+  for (const { product, variant, quantity } of lines) {
+    const { modifiedCount } = await Product.updateOne(
+      {
+        _id: product,
+        status: 'active',
+        variants: { $elemMatch: { _id: variant, isActive: true, stock: { $gte: quantity } } },
+      },
+      { $inc: { 'variants.$[v].stock': -quantity } },
+      { arrayFilters: [{ 'v._id': new ObjectId(variant) }], session },
+    );
+    if (!modifiedCount) failed.push(variant);
+  }
+  if (lines.length && !failed.length) await refreshInStock(lines.map((l) => l.product), session);
+  return failed;
+};
+
+/** Puts stock back (cancelled or returned order). Variants deleted since are skipped. */
+export const returnStock = async (lines, session) => {
+  for (const { product, variant, quantity } of lines) {
+    await Product.updateOne(
+      { _id: product, 'variants._id': variant },
+      { $inc: { 'variants.$[v].stock': quantity } },
+      { arrayFilters: [{ 'v._id': new ObjectId(variant) }], session },
+    );
+  }
+  if (lines.length) await refreshInStock(lines.map((l) => l.product), session);
 };
 
 export const findById = async (id) => {
