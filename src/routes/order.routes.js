@@ -15,8 +15,6 @@ router.use(authenticate);
 router.get('/', validate({ query: myOrdersQuerySchema }), order.listMine);
 // Places the customer's cart as an order (cash on delivery).
 router.post('/', validate({ body: placeOrderSchema }), order.place);
-// The address of the latest order, to fill in checkout. Must stay above /:number.
-router.get('/last-address', order.lastAddress);
 router.get('/:number', order.getMine);
 router.post('/:number/cancel', order.cancelMine);
 

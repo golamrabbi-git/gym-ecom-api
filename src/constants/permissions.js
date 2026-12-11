@@ -22,6 +22,8 @@ export const PERMISSIONS = [
   'brands:delete',
   'orders:read',
   'orders:update',
+  'settings:read',
+  'settings:update',
   'files:upload',
   'files:delete',
 ];
@@ -53,10 +55,12 @@ export const ROLE_PERMISSIONS = {
     'brands:delete',
     'orders:read',
     'orders:update',
+    'settings:read',
+    'settings:update',
     'files:upload',
     'files:delete',
   ],
-  support: ['users:read', 'products:read', 'categories:read', 'brands:read', 'orders:read', 'orders:update'],
+  support: ['users:read', 'products:read', 'categories:read', 'brands:read', 'orders:read', 'orders:update', 'settings:read'],
 };
 
 export const effectivePermissions = (admin) =>

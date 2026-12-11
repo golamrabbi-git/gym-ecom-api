@@ -6,7 +6,7 @@ As of 2026-12-05. Online version: https://claude.ai/artifact/BJ2vTNa7XBeLcscAPWz
 
 An online store for gym supplements in Bangladesh. Customers browse protein, creatine and other supplements by category and brand, order a specific weight and flavour, and pay by cash on delivery or online. Staff manage the catalog and orders from an admin panel.
 
-The catalog, account foundation, cart and ordering with cash on delivery are built. Online payment, saved addresses and notifications are next. Prices are whole taka (BDT).
+The catalog, account foundation, cart, ordering with cash on delivery, saved addresses and delivery settings are built. Online payment and notifications are next. Prices are whole taka (BDT).
 
 | Part | What it is | Status |
 | --- | --- | --- |
@@ -24,12 +24,12 @@ Customers and staff are separate account types with separate logins and tokens. 
 | Who | Signs in with | Can do |
 | --- | --- | --- |
 | Guest | Nothing | Browse the catalog and fill a cart in the browser. Signs in or signs up by phone at checkout |
-| Customer | Phone or email + password | Manage their profile, avatar and cart; place, follow and cancel orders. Later: saved addresses |
+| Customer | Phone or email + password | Manage their profile, avatar, cart and saved addresses; place, follow and cancel orders |
 | Support (staff) | Email + password | Read users, products, categories, brands; read and update orders |
 | Admin (staff) | Email + password | Everything support can, plus manage users, the catalog and files; read admins |
 | Super admin (staff) | Email + password | Every permission. Creates admins and grants or revokes single permissions. Exactly one; can't be suspended, demoted or deleted |
 
-Access is permission-based, not role-based. A role only sets the default permissions; the super admin can change them per admin. Permissions are named `area:action`, for example `products:update`. Current areas: users, admins, permissions, products, categories, brands, orders, files. The `orders:read` and `orders:update` permissions already exist for the orders phase.
+Access is permission-based, not role-based. A role only sets the default permissions; the super admin can change them per admin. Permissions are named `area:action`, for example `products:update`. Current areas: users, admins, permissions, products, categories, brands, orders, settings, files.
 
 The admin panel hides menu items, pages and buttons the admin lacks permission for. The API enforces the same rules independently.
 
@@ -230,9 +230,9 @@ Version 1 offers cash on delivery first, then SSLCOMMERZ for online payment. An 
 - Refunds are done by staff in the SSLCOMMERZ merchant panel in v1, then recorded on the order with amount, date and note.
 - The SSLCOMMERZ store ID and password are server settings, with a sandbox mode for testing.
 
-## Addresses, delivery and notifications (Partly built)
+## Addresses, delivery and notifications (Addresses and delivery built; notifications planned)
 
-**Built so far:** every order stores a copy of its address (recipient, phone, division, district, area, street, courier note). Checkout fills in the address from the customer's last order. Delivery charges are two flat rates (inside Dhaka district / everywhere else) plus an optional free-delivery threshold, set in the API's environment (`DELIVERY_INSIDE_DHAKA`, `DELIVERY_OUTSIDE_DHAKA`, `FREE_DELIVERY_OVER`) until there is a staff settings screen. **Still planned:** a saved address book, staff-editable rates and notifications.
+**Built:** customers keep up to 10 saved addresses with an optional label (Home, Office) and one default, managed in their account or saved from checkout. At checkout they pick a saved address or type a new one. Delivery rates are set by staff in the admin panel's Store settings (permissions `settings:read`, `settings:update`); the server's environment only supplies the defaults until the first save. If the rates change while a customer is checking out, the order is refused with the new total rather than charged a different amount.
 
 **Addresses**
 

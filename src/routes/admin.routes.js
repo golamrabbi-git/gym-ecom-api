@@ -4,6 +4,7 @@ import * as category from '../controllers/category.controller.js';
 import * as brand from '../controllers/brand.controller.js';
 import * as product from '../controllers/product.controller.js';
 import * as order from '../controllers/order.controller.js';
+import * as settings from '../controllers/settings.controller.js';
 import { authenticateAdmin, requirePermission as can } from '../middlewares/adminAuth.js';
 import { adminAuthLimiter, uploadLimiter } from '../middlewares/rateLimit.js';
 import { FILE_TYPES, IMAGE_TYPES, uploadSingle } from '../middlewares/upload.js';
@@ -33,6 +34,7 @@ import {
   updateVariantSchema,
 } from '../validators/product.validator.js';
 import { adminOrderListQuerySchema, updateOrderSchema } from '../validators/order.validator.js';
+import { updateDeliverySchema } from '../validators/settings.validator.js';
 
 const router = Router();
 
@@ -98,6 +100,10 @@ router.delete('/products/:id/images/:index', can('products:update'), product.rem
 router.get('/orders', can('orders:read'), validate({ query: adminOrderListQuerySchema }), order.list);
 router.get('/orders/:number', can('orders:read'), order.get);
 router.patch('/orders/:number', can('orders:update'), validate({ body: updateOrderSchema }), order.update);
+
+// Store settings. Delivery rates apply to orders placed after the change.
+router.get('/settings', can('settings:read'), settings.get);
+router.patch('/settings/delivery', can('settings:update'), validate({ body: updateDeliverySchema }), settings.updateDelivery);
 
 // multipart/form-data, field "file": JPG, PNG, WebP, GIF or PDF up to 10 MB
 router.post('/files', can('files:upload'), uploadLimiter, uploadSingle('file', { maxMB: 10, types: FILE_TYPES }), admin.uploadFile);

@@ -6,8 +6,8 @@ import { DIVISIONS } from '../constants/locations.js';
 // ---- Public ----
 
 /** Delivery rates and the districts an address can use, for the checkout form. */
-export const checkoutOptions = (_req, res) =>
-  res.json({ delivery: orderService.deliveryRates(), paymentMethods: ['cod'], divisions: DIVISIONS });
+export const checkoutOptions = async (_req, res) =>
+  res.json({ delivery: await orderService.deliveryRates(), paymentMethods: ['cod'], divisions: DIVISIONS });
 
 // ---- Customer (req.user set by authenticate) ----
 
@@ -16,8 +16,6 @@ export const place = async (req, res) => res.status(201).json({ order: await ord
 export const listMine = async (req, res) => res.json(await orderService.listMyOrders(req.user.id, req.validatedQuery));
 
 export const getMine = async (req, res) => res.json({ order: await orderService.getMyOrder(req.user.id, req.params.number) });
-
-export const lastAddress = async (req, res) => res.json({ address: await orderService.lastAddress(req.user.id) });
 
 export const cancelMine = async (req, res) => {
   res.json({ order: await orderService.cancelMyOrder(req.user.id, req.params.number) });

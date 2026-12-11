@@ -7,6 +7,7 @@ import brandRoutes from './brand.routes.js';
 import productRoutes from './product.routes.js';
 import cartRoutes from './cart.routes.js';
 import orderRoutes from './order.routes.js';
+import addressRoutes from './address.routes.js';
 import { authenticate } from '../middlewares/auth.js';
 
 const router = Router();
@@ -19,6 +20,7 @@ router.use('/brands', brandRoutes);
 router.use('/products', productRoutes);
 router.use('/cart', cartRoutes);
 router.use('/orders', orderRoutes);
+router.use('/addresses', addressRoutes);
 
 // Example protected route.
 router.get('/protected', authenticate, (req, res) => {

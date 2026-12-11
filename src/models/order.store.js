@@ -137,12 +137,6 @@ const page = async (filter, { page: p, limit }, map) => {
 
 export const listByUser = (userId, { page: p, limit }) => page({ user: userId }, { page: p, limit }, toCustomer);
 
-/** The address on the customer's latest order, to fill in checkout next time. */
-export const lastAddressOf = async (userId) => {
-  const doc = await Order.findOne({ user: userId }).sort({ createdAt: -1 }).select('address').lean();
-  return doc ? addressOf(doc.address) : null;
-};
-
 const adminFilter = ({ q, status, paymentStatus, from, to }) => {
   const filter = {};
   if (status) filter.status = status;

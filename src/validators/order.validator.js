@@ -1,31 +1,25 @@
 import { z } from 'zod';
-import { DISTRICTS } from '../constants/locations.js';
+import { addressIdSchema, addressSchema } from './address.validator.js';
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../models/order.model.js';
-import { atLeastOne, enumSchema, nameSchema, paginationShape, phoneSchema } from './common.js';
+import { atLeastOne, enumSchema, paginationShape } from './common.js';
 
 const text = (field, min, max) => {
   const message = min ? `${field} is required (${min}-${max} characters)` : `${field} can be at most ${max} characters`;
   return z.string({ error: message }).trim().min(min, message).max(max, message);
 };
 
-export const addressSchema = z.object(
-  {
-    name: nameSchema,
-    phone: phoneSchema,
-    district: z.enum(DISTRICTS, { error: 'Choose a district' }),
-    area: text('Area or thana', 2, 80),
-    street: text('Street address', 5, 200),
-    note: text('Note', 0, 200)
-      .optional()
-      .transform((v) => v || undefined),
-  },
-  { error: 'Address is required' },
-);
-
-export const placeOrderSchema = z.object({
-  address: addressSchema,
-  paymentMethod: enumSchema(PAYMENT_METHODS, 'paymentMethod').default('cod'),
-});
+// Deliver to a saved address (`addressId`) or a typed one (`address`, saved to the address book when
+// `saveAddress` is true). `expectedTotal` is the total the customer saw: if delivery charges changed
+// since, the order is refused instead of charging a different amount.
+export const placeOrderSchema = z
+  .object({
+    addressId: addressIdSchema.optional(),
+    address: addressSchema.optional(),
+    saveAddress: z.boolean({ error: 'saveAddress must be true or false' }).default(false),
+    paymentMethod: enumSchema(PAYMENT_METHODS, 'paymentMethod').default('cod'),
+    expectedTotal: z.number({ error: 'expectedTotal must be a whole number' }).int().min(0).optional(),
+  })
+  .refine((b) => !!b.addressId !== !!b.address, { message: 'Send either addressId or address', path: ['address'] });
 
 export const myOrdersQuerySchema = z.object({ page: paginationShape.page, limit: paginationShape.limit });
 

@@ -176,9 +176,8 @@ The logged-in customer's orders (customer access token required, except `GET /ch
 | Method & path | Body / query | Notes |
 | --- | --- | --- |
 | `GET /checkout-options` | — | **Public.** `{ delivery: { insideDhaka, outsideDhaka, freeOver }, paymentMethods, divisions }` (division → districts) |
-| `POST /` | `{ address: { name, phone, district, area, street, note? }, paymentMethod?: 'cod' }` | Places the cart as an order (201 `{ order }`). In one transaction: re-checks every line, takes the stock, creates the order, empties the cart. 409 with detail `cart_changed` if the cart changed or an item sold out; 400 if the cart is empty |
+| `POST /` | `{ addressId }` or `{ address: { name, phone, district, area, street, note? }, saveAddress? }`, plus `expectedTotal?`, `paymentMethod?: 'cod'` | Places the cart as an order (201 `{ order }`). In one transaction: re-checks every line, takes the stock, creates the order (with a copy of the address), saves a typed address to the address book if asked, empties the cart. 409 with detail `cart_changed` if the cart changed or an item sold out, `total_changed` if `expectedTotal` no longer matches (delivery rates changed); 404 `addressId` for an unknown address; 400 if the cart is empty |
 | `GET /` | `page`, `limit` | The customer's orders, newest first |
-| `GET /last-address` | — | `{ address }` from the latest order (null before the first), to fill in checkout |
 | `GET /:number` | — | One order, e.g. `GE-2026-000001` |
 | `POST /:number/cancel` | — | Only while pending; the stock goes back. Repeating it is harmless |
 
@@ -192,7 +191,28 @@ The customer's order has a `timeline` of the statuses reached; staff notes and n
 | `GET /orders/:number` | — | `orders:read`. Includes `history` (who, when, notes) and `nextStatuses` / `nextPaymentStatuses` |
 | `PATCH /orders/:number` | Any of `{ status, paymentStatus, trackingNumber, note, restock }` | `orders:update`. Status moves pending → confirmed → processing → shipped → delivered → returned; cancel up to processing. Shipping needs a tracking number. Cancelling returns stock; returning does when `restock: true`. Delivering a cash on delivery order marks it paid |
 
-Delivery charges come from `DELIVERY_INSIDE_DHAKA` (default 70), `DELIVERY_OUTSIDE_DHAKA` (130) and `FREE_DELIVERY_OVER` (0 = off); order numbers use `ORDER_NUMBER_PREFIX` (default `GE`) and restart each year.
+Delivery charges are set by staff in Store settings (below). Until someone saves them, `DELIVERY_INSIDE_DHAKA` (default 70), `DELIVERY_OUTSIDE_DHAKA` (130) and `FREE_DELIVERY_OVER` (0 = off) apply. Order numbers use `ORDER_NUMBER_PREFIX` (default `GE`) and restart each year.
+
+### Addresses (`/api/addresses`)
+
+The customer's saved delivery addresses (customer access token required). Up to 10. Exactly one is the default while they have any: the first saved becomes it, and deleting the default promotes the most recently changed. Orders keep their own copy, so editing or deleting an address never changes a past order. Deleting a customer deletes their addresses.
+
+| Method & path | Body | Notes |
+| --- | --- | --- |
+| `GET /` | — | `{ addresses }`, default first, then most recently changed |
+| `POST /` | `{ label?, name, phone, district, area, street, note?, isDefault? }` | 201 `{ address }`. The division is worked out from the district |
+| `PATCH /:id` | Any of the same fields; `null` removes `label` or `note` | `{ address }` |
+| `POST /:id/default` | — | Makes it the default; returns `{ addresses }` |
+| `DELETE /:id` | — | Returns the remaining `{ addresses }` |
+
+### Store settings (`/api/admin/settings`)
+
+| Method & path | Body | Permission |
+| --- | --- | --- |
+| `GET /settings` | — | `settings:read`. `{ settings: { delivery: { insideDhaka, outsideDhaka, freeOver }, updatedAt, updatedBy } }` |
+| `PATCH /settings/delivery` | Any of `{ insideDhaka, outsideDhaka, freeOver }` (whole taka, 0–1,000,000; `freeOver: 0` = off) | `settings:update`. Applies to orders placed afterwards |
+
+New permissions `settings:read` and `settings:update` are in the admin role's defaults; existing admins (other than the super admin) need them granted.
 
 ### File storage (Cloudflare R2)
 
@@ -222,7 +242,7 @@ src/
   routes/         # route definitions
   controllers/    # request handlers
   services/       # business logic (auth, admin, storage/R2)
-  models/         # Mongoose models (users, admins, refresh tokens, categories, brands, products, carts, orders) + repositories
+  models/         # Mongoose models (users, admins, refresh tokens, categories, brands, products, carts, orders, addresses, settings) + repositories
   constants/      # admin roles and permissions
   validators/     # Zod schemas (applied by middlewares/validate.js)
   middlewares/    # auth, rate limit, 404 + error handler

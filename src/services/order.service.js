@@ -4,6 +4,9 @@ import Cart from '../models/cart.model.js';
 import * as orders from '../models/order.store.js';
 import * as products from '../models/product.store.js';
 import * as users from '../models/user.store.js';
+import * as settings from '../models/settings.store.js';
+import * as addressBook from './address.service.js';
+import { MAX_ADDRESSES } from '../models/address.model.js';
 import { NEXT_PAYMENT_STATUSES, NEXT_STATUSES } from '../models/order.model.js';
 import { divisionOf, INSIDE_DHAKA_DISTRICT } from '../constants/locations.js';
 import { statusOf } from './cart.service.js';
@@ -17,11 +20,10 @@ const notFound = () => new AppError(404, 'Order not found');
 /** Runs `work(session)` in a MongoDB transaction; retried by the driver on transient conflicts. */
 const inTransaction = (work) => mongoose.connection.transaction(work);
 
-/** The flat delivery rates, for the storefront to show before the order is placed. */
-export const deliveryRates = () => ({ ...config.orders.delivery });
+/** The delivery rates staff set (Store settings), for the storefront to show before the order is placed. */
+export const deliveryRates = () => settings.deliveryRates();
 
-export const deliveryChargeFor = (district, subtotal) => {
-  const { insideDhaka, outsideDhaka, freeOver } = config.orders.delivery;
+export const deliveryChargeFor = ({ insideDhaka, outsideDhaka, freeOver }, district, subtotal) => {
   if (freeOver > 0 && subtotal >= freeOver) return 0;
   return district === INSIDE_DHAKA_DISTRICT ? insideDhaka : outsideDhaka;
 };
@@ -33,12 +35,21 @@ const linesOf = (order) => order.items.map((i) => ({ product: i.product, variant
  * live catalog, takes the stock, creates the order and empties the cart. If anything has changed
  * since the customer last saw the cart, nothing happens and they are sent back to review it.
  */
-export const placeOrder = async (userId, { address, paymentMethod }) => {
+export const placeOrder = async (userId, { addressId, address: typed, saveAddress, paymentMethod, expectedTotal }) => {
   const user = await users.findById(userId);
   if (!user) throw new AppError(401, 'Account not found');
   if (user.status !== 'active') throw new AppError(403, 'Your account is suspended');
 
   const order = await inTransaction(async (session) => {
+    // Where it goes: a saved address of this customer, or the one typed at checkout.
+    const saved = addressId ? await addressBook.findOwned(userId, addressId, session) : null;
+    if (addressId && !saved) {
+      throw new AppError(404, 'That address was not found. Choose another one.', [{ field: 'addressId', message: 'Address not found' }]);
+    }
+    const address = saved
+      ? { name: saved.name, phone: saved.phone, district: saved.district, area: saved.area, street: saved.street, note: saved.note ?? undefined }
+      : { ...typed, note: typed.note ?? undefined };
+
     const cart = await Cart.findOne({ user: userId }).session(session).lean();
     const items = cart?.items ?? [];
     if (!items.length) throw new AppError(400, 'Your cart is empty');
@@ -83,7 +94,12 @@ export const placeOrder = async (userId, { address, paymentMethod }) => {
     }
 
     const subtotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
-    const deliveryCharge = deliveryChargeFor(address.district, subtotal);
+    const deliveryCharge = deliveryChargeFor(await settings.deliveryRates(session), address.district, subtotal);
+    if (expectedTotal !== undefined && expectedTotal !== subtotal + deliveryCharge) {
+      throw new AppError(409, 'The delivery charge has changed. Please check the new total and place the order again.', [
+        { field: 'total', message: 'total_changed' },
+      ]);
+    }
     const created = await orders.create(
       {
         number: await orders.nextNumber(config.orders.numberPrefix, session),
@@ -101,6 +117,11 @@ export const placeOrder = async (userId, { address, paymentMethod }) => {
       session,
     );
 
+    // Save a typed address to the address book, if asked and there is room (never blocks the order).
+    if (!saved && saveAddress && (await addressBook.count(userId, session)) < MAX_ADDRESSES) {
+      await addressBook.create(userId, typed, session);
+    }
+
     // Bumping the version makes a cart change racing this checkout retry against the empty cart.
     await Cart.updateOne({ user: userId }, { $set: { items: [] }, $inc: { __v: 1 } }, { session });
     return created;
@@ -116,8 +137,6 @@ export const getMyOrder = async (userId, number) => {
   if (!order) throw notFound();
   return orders.toCustomer(order);
 };
-
-export const lastAddress = (userId) => orders.lastAddressOf(userId);
 
 /** The customer cancels their own order. Only while it is still pending; the stock goes back. */
 export const cancelMyOrder = async (userId, number) => {
